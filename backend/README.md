@@ -18,6 +18,7 @@ cp .env.example .env       # then set a strong DJANGO_SECRET_KEY
 python manage.py makemigrations api
 python manage.py migrate
 python manage.py createsuperuser
+python manage.py setup_roles
 python manage.py runserver
 ```
 
