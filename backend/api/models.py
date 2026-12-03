@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
@@ -33,7 +32,7 @@ class Product(TimeStampedModel):
 
     name = models.CharField(max_length=180)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     summary = models.CharField(max_length=280, blank=True)
     description = models.TextField(blank=True)
     pack_size = models.CharField(max_length=100, blank=True)
