@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
 import { services, products, articles } from './data'
 
 const photo = (id: string, width = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
-const nav = [['About', '/about'], ['What we do', '/services'], ['Our farms', '/farms'], ['Knowledge', '/knowledge'], ['Shop', '/shop'], ['Contact', '/contact']]
+const nav = [['About', '/about'], ['What we do', '/services'], ['Our farms', '/farms'], ['Gallery', '/gallery'], ['Knowledge', '/knowledge'], ['Shop', '/shop'], ['Events', '/events'], ['Contact', '/contact']]
 function Brand() { return <Link to="/" className="brand"><span className="brand-mark"><Sprout size={23}/></span><span>ellfarm<small>AGRI-VENTURES</small></span></Link> }
 function Header() {
  const [open,setOpen] = useState(false)
