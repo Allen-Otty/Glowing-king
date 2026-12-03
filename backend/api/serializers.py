@@ -1,0 +1,104 @@
+from rest_framework import serializers
+from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ["id", "name", "slug", "description"]
+
+
+class ProductSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(read_only=True)
+    category_id = serializers.PrimaryKeyRelatedField(source="category", queryset=Category.objects.all(), write_only=True)
+
+    class Meta:
+        model = Product
+        fields = ["id", "name", "slug", "category", "category_id", "summary", "description", "pack_size", "price", "price_label", "image", "is_featured"]
+
+
+class FarmSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Farm
+        fields = ["id", "name", "slug", "farm_type", "county", "sub_county", "ward", "address", "latitude", "longitude", "description", "learning_topics", "image"]
+
+
+class ArticleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Article
+        fields = ["id", "title", "slug", "category", "excerpt", "body", "cover_image", "published_at"]
+
+
+class GalleryItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GalleryItem
+        fields = ["id", "title", "category", "media_type", "image", "video_url", "alt_text"]
+
+
+class EventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Event
+        fields = ["id", "title", "slug", "description", "venue", "starts_at", "ends_at", "registration_open"]
+
+
+class OrderItemInputSerializer(serializers.Serializer):
+    product_id = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=10000)
+
+
+class OrderCreateSerializer(serializers.ModelSerializer):
+    items = OrderItemInputSerializer(many=True)
+
+    class Meta:
+        model = Order
+        fields = ["id", "customer_name", "phone", "email", "delivery_location", "notes", "items", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_items(self, items):
+        if not items:
+            raise serializers.ValidationError("Add at least one product.")
+        product_ids = [item["product_id"] for item in items]
+        active_ids = set(Product.objects.filter(id__in=product_ids, status=Product.Status.ACTIVE).values_list("id", flat=True))
+        missing = set(product_ids) - active_ids
+        if missing:
+            raise serializers.ValidationError("One or more selected products are unavailable.")
+        return items
+
+    def create(self, validated_data):
+        items = validated_data.pop("items")
+        order = Order.objects.create(**validated_data)
+        OrderItem.objects.bulk_create([
+            OrderItem(order=order, product_id=item["product_id"], quantity=item["quantity"])
+            for item in items
+        ])
+        return order
+
+
+class CustomerSubmissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        fields = ["id", "name", "phone", "email", "location", "message", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
+class EnquirySerializer(CustomerSubmissionSerializer):
+    class Meta(CustomerSubmissionSerializer.Meta):
+        model = Enquiry
+        fields = CustomerSubmissionSerializer.Meta.fields + ["subject", "service"]
+
+
+class FarmVisitSerializer(CustomerSubmissionSerializer):
+    farm = serializers.PrimaryKeyRelatedField(queryset=Farm.objects.filter(status=Farm.Status.PUBLISHED))
+    preferred_date = serializers.DateField(required=False, allow_null=True)
+
+    class Meta(CustomerSubmissionSerializer.Meta):
+        model = FarmVisitRequest
+        fields = CustomerSubmissionSerializer.Meta.fields + ["farm", "preferred_date"]
+
+
+class EventRegistrationSerializer(CustomerSubmissionSerializer):
+    event = serializers.PrimaryKeyRelatedField(queryset=Event.objects.filter(status=Event.Status.PUBLISHED, registration_open=True))
+    attendees = serializers.IntegerField(min_value=1, max_value=100)
+
+    class Meta(CustomerSubmissionSerializer.Meta):
+        model = EventRegistration
+        fields = CustomerSubmissionSerializer.Meta.fields + ["event", "attendees"]
