@@ -63,7 +63,7 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-MEDIA_URL = "media/"
+MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -109,3 +109,29 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 if not DEBUG and ("*" in ALLOWED_HOSTS or not ALLOWED_HOSTS):
     raise ImproperlyConfigured("Use explicit DJANGO_ALLOWED_HOSTS in production.")
+
+# Public marketing media only. Use a separate public-read bucket; never upload confidential records.
+# S3 credentials remain server-side. Local filesystem is suitable for development only.
+if os.getenv("MEDIA_S3_BUCKET"):
+    endpoint = os.environ["MEDIA_S3_ENDPOINT"]
+    from urllib.parse import urlsplit
+    MEDIA_PUBLIC_BASE_URL = os.environ["MEDIA_PUBLIC_BASE_URL"].rstrip("/")
+    for value in (endpoint, MEDIA_PUBLIC_BASE_URL):
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ImproperlyConfigured("Media storage requires HTTPS endpoints without credentials, query or fragment.")
+    STORAGES["default"] = {
+        "BACKEND": "api.storage.PublicMarketingStorage",
+        "OPTIONS": {
+            "bucket_name": os.environ["MEDIA_S3_BUCKET"],
+            "endpoint_url": endpoint,
+            "access_key": os.environ["MEDIA_S3_ACCESS_KEY"],
+            "secret_key": os.environ["MEDIA_S3_SECRET_KEY"],
+            "region_name": os.getenv("MEDIA_S3_REGION", "us-east-1"),
+            "addressing_style": "path",
+            "default_acl": None,
+            "file_overwrite": False,
+            "querystring_auth": False,
+            "url_protocol": "https:",
+        },
+    }

@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.utils.html import format_html
+from .media import ProductForm, FarmForm, ArticleForm, MediaForm
 
 admin.site.site_header = 'Elfarm Agro Ventures — Staff Console'
 admin.site.site_title = 'Elfarm Staff'
@@ -12,6 +14,9 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductForm
+    list_editable = ('price', 'status', 'is_featured')
+    readonly_fields = ('created_at', 'updated_at')
     list_display = ("name", "category", "price", "status", "is_featured")
     list_filter = ("status", "category", "is_featured")
     search_fields = ("name", "summary", "description")
@@ -19,6 +24,7 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(Farm)
 class FarmAdmin(admin.ModelAdmin):
+    form = FarmForm
     list_display = ("name", "farm_type", "county", "status")
     list_filter = ("status", "farm_type", "county")
     search_fields = ("name", "county", "description")
@@ -26,6 +32,7 @@ class FarmAdmin(admin.ModelAdmin):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
+    form = ArticleForm
     list_display = ("title", "category", "status", "published_at")
     list_filter = ("status", "category")
     search_fields = ("title", "excerpt", "body")
@@ -33,7 +40,16 @@ class ArticleAdmin(admin.ModelAdmin):
 
 @admin.register(GalleryItem)
 class GalleryItemAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "media_type", "is_published")
+    form = MediaForm
+    list_display = ("thumbnail", "title", "category", "media_type", "is_published")
+    search_fields = ("title", "category", "alt_text")
+    readonly_fields = ("thumbnail", "created_at", "updated_at")
+    ordering = ("-updated_at", "-pk")
+    @admin.display(description="Preview")
+    def thumbnail(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" alt="" width="96" loading="lazy" style="height:64px;object-fit:cover;border-radius:4px">', obj.image.url)
+        return "—"
     list_filter = ("category", "media_type", "is_published")
 
 @admin.register(Event)

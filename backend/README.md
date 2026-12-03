@@ -15,7 +15,6 @@ python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 cp .env.example .env       # then set a strong DJANGO_SECRET_KEY
-python manage.py makemigrations api
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py setup_roles
@@ -52,5 +51,13 @@ Authentication: `POST /api/v1/auth/token/` and `POST /api/v1/auth/token/refresh/
 - Create the first owner via python manage.py createsuperuser on the deployed backend; create named staff accounts and assign appropriate Django groups using setup_roles. Never commit passwords or create default users.
 - Non-debug environments require a unique strong secret, explicit hosts and HTTPS. For a trusted HTTPS-terminating proxy configure DJANGO_TRUST_PROXY_HTTPS=True only if the provider strips incoming forwarding headers.
 - Admin login is rate-limited per peer in the local Django cache; use shared cache and edge/IP-aware rate limiting before public production use, especially behind reverse proxies. JWT issuance and refresh are staff-only, throttled and short-lived. Add MFA/SSO before granting sensitive staff access.
-- The database admin is functional when configured and migrated, but the public React catalogue remains static until the next integration phase. No live database or backend hosting is created by this change. Verify existing schema before applying generated migrations; commit a reviewed migration baseline separately.
+- The database admin is functional when configured and migrated, but the public React catalogue remains static until the next integration phase. No live database or backend hosting is created by this change. Verify existing schema before applying generated migrations; review the committed baseline against any existing database before migration.
 - Persistent media storage and backups must be configured before uploading business images or accepting live customer submissions.
+
+## Staff photo library and live catalogue
+After setting up and migrating the backend, sign in at /django-admin/ using a named staff account. Content Manager or owner can add Gallery items, choose a Website slot, upload a photo, add alternative text, and select Published. Most recently updated published photo for each slot appears through GET /api/v1/website-media/. Use Products to upload product-specific photos, set a nonnegative KES price or quote label, and mark products Active / Featured; the configured public website reads the published product catalogue directly. No products are automatically seeded.
+Set VITE_API_URL to the backend HTTPS URL ending /api/v1 (no credentials); configure backend CORS_ALLOWED_ORIGINS to allow the actual frontend origin. Set VITE_ADMIN_URL to the backend /django-admin/ URL.
+Photos are resized to max 1920px, re-encoded as WebP and metadata stripped on admin upload. Files are public marketing assets: even an unpublished file URL can be accessible in a public storage bucket. Do not upload personal/confidential records. Production needs a dedicated persistent public-read media bucket with server-only S3 credentials, restricted write permissions and an HTTPS public media base URL. Supabase-compatible example: use the project's S3 endpoint and server-side S3 credentials, with MEDIA_PUBLIC_BASE_URL=https://PROJECT_REF.supabase.co/storage/v1/object/public/BUCKET. Verify the provider endpoint, region, public bucket policy and credentials in the actual project before launch. No storage provider is provisioned here.
+A committed initial migration baseline is included; CI checks it against the current models. Verify schema parity before applying it to an existing database; do not blindly fake or reapply migrations. Test deployment against a disposable database first. Local media serving is DEBUG-only. The frontend uses the static enquiry catalogue only when no API is configured; once configured, failed/empty API responses never fall back to stale stock or prices. Live quotation and enquiry submission is a separate phase; currently email only.
+
+After the schema is verified, run `python manage.py seed_elfarm_catalogue` manually to create missing draft products and farm units based on the owner’s supplied details. It never changes existing records or publishes drafts. Review product names, images and prices, then activate approved records in Django Admin. This command has not been run on any live database.
