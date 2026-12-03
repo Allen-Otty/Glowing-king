@@ -13,8 +13,8 @@ async function getJson(url:string,signal:AbortSignal){
  return response.json()
 }
 function safeUrl(value:unknown):string|undefined{
- if(typeof value!=='string')return
- try {const u=new URL(value,base+'/');if(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))return u.href}catch{}
+ if(typeof value!=='string'||!value.trim())return
+ try {const u=new URL(value,base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
 }
 export function SiteDataProvider({children}:{children:ReactNode}){
  const [photos,setPhotos]=useState<Record<string,WebsitePhoto>>({})
