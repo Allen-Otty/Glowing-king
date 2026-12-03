@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
 
@@ -64,6 +65,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("One or more selected products are unavailable.")
         return items
 
+    @transaction.atomic
     def create(self, validated_data):
         items = validated_data.pop("items")
         order = Order.objects.create(**validated_data)
