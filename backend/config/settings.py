@@ -114,11 +114,14 @@ if not DEBUG and ("*" in ALLOWED_HOSTS or not ALLOWED_HOSTS):
 # S3 credentials remain server-side. Local filesystem is suitable for development only.
 if os.getenv("MEDIA_S3_BUCKET"):
     endpoint = os.environ["MEDIA_S3_ENDPOINT"]
-    public_domain = os.environ["MEDIA_PUBLIC_DOMAIN"]
-    if not endpoint.startswith("https://") or "://" in public_domain or "/" in public_domain:
-        raise ImproperlyConfigured("Set an HTTPS S3 endpoint and a hostname-only public media domain.")
+    from urllib.parse import urlsplit
+    MEDIA_PUBLIC_BASE_URL = os.environ["MEDIA_PUBLIC_BASE_URL"].rstrip("/")
+    for value in (endpoint, MEDIA_PUBLIC_BASE_URL):
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ImproperlyConfigured("Media storage requires HTTPS endpoints without credentials, query or fragment.")
     STORAGES["default"] = {
-        "BACKEND": "storages.backends.s3.S3Storage",
+        "BACKEND": "api.storage.PublicMarketingStorage",
         "OPTIONS": {
             "bucket_name": os.environ["MEDIA_S3_BUCKET"],
             "endpoint_url": endpoint,
@@ -128,7 +131,6 @@ if os.getenv("MEDIA_S3_BUCKET"):
             "addressing_style": "path",
             "default_acl": None,
             "file_overwrite": False,
-            "custom_domain": public_domain,
             "querystring_auth": False,
             "url_protocol": "https:",
         },

@@ -3,10 +3,11 @@ import { products } from './data'
 
 type WebsitePhoto = {url:string;alt:string}
 export type CatalogueProduct = {id:number;name:string;category:string;pack:string;price:string;image?:string;featured?:boolean;fallback?:boolean}
-type SiteData={photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error'}
+export type GalleryPhoto={id:number;title:string;category:string;url:string;alt:string}
+type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error'}
 const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,fallback:true}))
 const base=(()=>{try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
-const Context=createContext<SiteData>({photos:{},catalogue:staticCatalogue,catalogueState:'static'})
+const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static'})
 async function getJson(url:string,signal:AbortSignal){
  const response=await fetch(url,{signal,credentials:'omit',headers:{Accept:'application/json'}})
  if(!response.ok)throw Error('Website data unavailable')
@@ -17,6 +18,8 @@ function safeUrl(value:unknown):string|undefined{
  try {const u=new URL(value,base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
 }
 export function SiteDataProvider({children}:{children:ReactNode}){
+ const [gallery,setGallery]=useState<GalleryPhoto[]>([])
+ const [galleryState,setGalleryState]=useState<SiteData['galleryState']>(base?'loading':'static')
  const [photos,setPhotos]=useState<Record<string,WebsitePhoto>>({})
  const [catalogue,setCatalogue]=useState<CatalogueProduct[]>(base?[]:staticCatalogue)
  const [catalogueState,setState]=useState<SiteData['catalogueState']>(base?'loading':'static')
@@ -30,6 +33,20 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    }
    setPhotos(result)
   }).catch(()=>{})
+  ;(async()=>{
+   let next:string|null=base+'/gallery/'
+   const rows:GalleryPhoto[]=[]
+   let pages=0
+   while(next){
+    const candidate=new URL(next,base+'/')
+    if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/gallery/').pathname||++pages>50)throw Error('Unexpected gallery pagination')
+    const data=await getJson(candidate.href,controller.signal)
+    if(!Array.isArray(data.results))throw Error('Invalid gallery')
+    for(const p of data.results){const url=safeUrl(p.image);if(p.media_type==='image'&&url)rows.push({id:p.id,title:p.title,category:p.category.includes(':')?'Farm and services':p.category||'Gallery',url,alt:p.alt_text||p.title})}
+    next=data.next
+   }
+   setGallery(rows);setGalleryState('ready')
+  })().catch(()=>{if(!controller.signal.aborted)setGalleryState('error')})
   ;(async()=>{
    let next:string|null=base+'/products/'
    const rows:CatalogueProduct[]=[]
@@ -46,7 +63,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
   })().catch(()=>{if(!controller.signal.aborted)setState('error')})
   return ()=>controller.abort()
  },[])
- return <Context.Provider value={{photos,catalogue,catalogueState}}>{children}</Context.Provider>
+ return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState}}>{children}</Context.Provider>
 }
 export const useSiteData=()=>useContext(Context)
 export function SitePhoto({slot,className='',image,alt}:{slot?:string;className?:string;image?:string;alt:string}){

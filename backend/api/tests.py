@@ -139,3 +139,19 @@ class WebsiteMediaTests(APITestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("image", form.errors)
         self.assertIn("alt_text", form.errors)
+
+class BootstrapCatalogueTests(APITestCase):
+    def test_seed_is_idempotent_and_does_not_publish_or_overwrite(self):
+        from .models import Farm
+        call_command("seed_elfarm_catalogue", verbosity=0)
+        self.assertEqual(Product.objects.count(), 9)
+        self.assertEqual(Farm.objects.count(), 5)
+        self.assertFalse(Product.objects.filter(status=Product.Status.ACTIVE).exists())
+        product = Product.objects.get(slug="pigs")
+        product.price_label = "Owner-edited label"
+        product.save()
+        call_command("seed_elfarm_catalogue", verbosity=0)
+        product.refresh_from_db()
+        self.assertEqual(Product.objects.count(), 9)
+        self.assertEqual(Farm.objects.count(), 5)
+        self.assertEqual(product.price_label, "Owner-edited label")
