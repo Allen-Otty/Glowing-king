@@ -48,7 +48,7 @@ class OrderItemInputSerializer(serializers.Serializer):
 
 
 class OrderCreateSerializer(serializers.ModelSerializer):
-    items = OrderItemInputSerializer(many=True)
+    items = OrderItemInputSerializer(many=True, max_length=100)
 
     class Meta:
         model = Order
@@ -59,6 +59,8 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         if not items:
             raise serializers.ValidationError("Add at least one product.")
         product_ids = [item["product_id"] for item in items]
+        if len(set(product_ids)) != len(product_ids):
+            raise serializers.ValidationError("Combine duplicate products into a single line.")
         active_ids = set(Product.objects.filter(id__in=product_ids, status=Product.Status.ACTIVE).values_list("id", flat=True))
         missing = set(product_ids) - active_ids
         if missing:
@@ -77,6 +79,13 @@ class OrderCreateSerializer(serializers.ModelSerializer):
 
 
 class CustomerSubmissionSerializer(serializers.ModelSerializer):
+    message = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        if not (attrs.get("phone") or attrs.get("email")):
+            raise serializers.ValidationError("Provide a phone number or email address.")
+        return attrs
+
     class Meta:
         fields = ["id", "name", "phone", "email", "location", "message", "created_at"]
         read_only_fields = ["id", "created_at"]

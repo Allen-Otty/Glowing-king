@@ -1,4 +1,8 @@
 from django.contrib import admin
+
+admin.site.site_header = 'Elfarm Agro Ventures — Staff Console'
+admin.site.site_title = 'Elfarm Staff'
+admin.site.index_title = 'Farm and business management'
 from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
 
 @admin.register(Category)
