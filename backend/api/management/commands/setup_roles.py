@@ -1,5 +1,6 @@
 from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 
 
 ROLE_PERMISSIONS = {
@@ -18,7 +19,10 @@ class Command(BaseCommand):
             permissions = Permission.objects.filter(
                 content_type__app_label="api",
                 content_type__model__in=model_names,
-                codename__startswith=("view_", "add_", "change_"),
+            ).filter(
+                Q(codename__startswith="view_")
+                | Q(codename__startswith="add_")
+                | Q(codename__startswith="change_")
             )
             group.permissions.set(permissions)
             self.stdout.write(self.style.SUCCESS(f"Configured {role} ({permissions.count()} permissions)"))
