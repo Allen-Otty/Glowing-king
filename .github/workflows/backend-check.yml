@@ -25,5 +25,16 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: python manage.py check
-      - run: python manage.py migrate --run-syncdb --noinput
+      - name: Generate initial schema migrations
+        run: python manage.py makemigrations api --noinput
+      - name: Confirm migrations are current
+        run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --noinput
       - run: python manage.py test
+      - name: Export generated migrations for review
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ellfarm-generated-migrations
+          path: backend/api/migrations/
+          if-no-files-found: error
