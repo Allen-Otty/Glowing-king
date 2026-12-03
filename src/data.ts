@@ -1,5 +1,5 @@
 export const services = [
-  { n: '01', title: 'Livestock solutions', desc: 'Practical support for productive, healthy and well-managed livestock systems.', icon: '🐄', image: 'photo-1516467508483-a7212f/se' },
+  { n: '01', title: 'Livestock solutions', desc: 'Practical support for productive, healthy and well-managed livestock systems.', icon: '🐄' },
   { n: '02', title: 'Horticulture', desc: 'From crop planning to better growing practices for fruits and vegetables.', icon: '🌱' },
   { n: '03', title: 'Animal feeds', desc: 'Feed products and practical support for dependable animal nutrition.', icon: '🌾' },
   { n: '04', title: 'Feed production setup', desc: 'Guidance for establishing and improving feed production operations.', icon: '⚙️' },
