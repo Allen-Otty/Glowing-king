@@ -25,3 +25,19 @@
 .knowledge-hub{padding-top:48px}.knowledge-filter{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:30px}.knowledge-filter button{border:1px solid #dce4d7;background:transparent;color:#536b52;padding:10px 16px;border-radius:30px;font-size:10px;letter-spacing:.5px;cursor:pointer}.knowledge-filter button.active{background:#294c36;border-color:#294c36;color:#fff}.knowledge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.knowledge-card{background:#fff;padding:28px;min-height:245px;display:flex;flex-direction:column;align-items:flex-start}.knowledge-card h2{font-family:'Playfair Display',serif;font-weight:500;font-size:25px;line-height:1.2;color:#294c36;margin:15px 0 10px}.knowledge-card p,.video-card p{font-size:12px;line-height:1.8;color:#718071}.knowledge-card .under-link{margin-top:auto}.article-detail{max-width:850px;padding-top:55px;padding-bottom:80px}.article-detail>p{font-size:15px;line-height:2;color:#617060;max-width:760px}.article-detail h2{font-family:'Playfair Display',serif;font-size:32px;font-weight:500;color:#294c36;margin-top:36px}.article-detail li{font-size:13px;line-height:2;color:#617060;margin:8px 0}.article-detail .small-note{font-size:11px;border-left:2px solid #c8d6bd;padding-left:14px;margin:30px 0}.video-library{background:#f3f4ed;padding-top:75px;padding-bottom:75px}.video-library .section-heading{max-width:650px;margin-bottom:30px}.video-library .section-heading h2{font-family:'Playfair Display',serif;font-size:42px;font-weight:500;color:#294c36}.video-library .section-heading p{font-size:13px;line-height:1.8;color:#718071}.video-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.video-card{background:#fff}.video-placeholder{height:190px;background:linear-gradient(135deg,#294c36,#70896b);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#fff}.video-placeholder span{font-size:9px;letter-spacing:1.5px}.video-card>div:last-child{padding:22px}.video-card h3{font-family:'Playfair Display',serif;font-weight:500;font-size:22px;color:#294c36;margin:10px 0}.video-card p{margin-bottom:0}
 @media(max-width:900px){.knowledge-grid,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.knowledge-grid,.video-grid{grid-template-columns:1fr}.knowledge-card{min-height:210px}.video-placeholder{height:210px}.video-library .section-heading h2{font-size:34px}}
+
+/* Luanda and Vihiga local context */
+.local-context{background:#f1f3eb}
+.local-place{display:inline-flex;align-items:center;gap:8px;color:#6e8068;font-size:11px}
+.local-context-grid,.partner-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#dce3d6;margin-top:34px}
+.local-context-grid article,.partner-grid article{background:#f9faf5;padding:25px;min-height:175px}
+.local-context-grid b,.partner-grid h3{display:block;color:#284b35;font-family:'Playfair Display',serif;font-size:19px;font-weight:500;line-height:1.25;margin:0 0 12px}
+.local-context-grid p,.partner-grid p{font-size:12px;line-height:1.85;color:#6c7c69;margin:0}
+.partnership-section{background:#f3f4ed}
+.partnership-section .section-heading{max-width:720px}
+.partnership-section .section-heading h2{font-family:'Playfair Display',serif;font-size:clamp(36px,4vw,52px);font-weight:500;line-height:1.15;color:#294c36;margin:18px 0}
+.partnership-section .section-heading p{font-size:13px;line-height:1.9;color:#718071}
+.partner-grid{grid-template-columns:repeat(3,minmax(0,1fr));background:#e0e5db}
+.partner-grid article{min-height:190px}
+@media(max-width:900px){.local-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.partner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.local-context-grid,.partner-grid{grid-template-columns:1fr}.local-context-grid article,.partner-grid article{min-height:auto}.local-place{margin-top:8px}}
