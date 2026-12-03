@@ -1,4 +1,7 @@
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from .media import SLOTS
 from rest_framework.permissions import AllowAny, IsAdminUser
 from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, Product
 from .serializers import ArticleSerializer, CategorySerializer, EnquirySerializer, EventRegistrationSerializer, EventSerializer, FarmSerializer, FarmVisitSerializer, GalleryItemSerializer, OrderCreateSerializer, ProductSerializer
@@ -60,3 +63,18 @@ class FarmVisitViewSet(PublicCreateViewSet):
 class EventRegistrationViewSet(PublicCreateViewSet):
     serializer_class = EventRegistrationSerializer
     queryset = EventRegistration.objects.none()
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def website_media(request):
+    """Only published, selected website photographs. Do not expose draft records."""
+    photos = GalleryItem.objects.filter(is_published=True, media_type=GalleryItem.MediaType.IMAGE,
+        category__in=SLOTS).exclude(image="").order_by("-updated_at", "-pk")
+    result = {}
+    for item in photos.iterator():
+        if item.category not in result:
+            result[item.category] = {"url": request.build_absolute_uri(item.image.url),
+                                     "alt": item.alt_text or item.title}
+        if len(result) == len(SLOTS):
+            break
+    return Response(result)

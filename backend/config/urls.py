@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from api.security import StaffTokenView, StaffRefreshView
@@ -18,7 +20,11 @@ router.register("event-registrations", views.EventRegistrationViewSet, basename=
 
 urlpatterns = [
     path("django-admin/", admin.site.urls),
+    path("api/v1/website-media/", views.website_media, name="website_media"),
     path("api/v1/", include(router.urls)),
     path("api/v1/auth/token/", StaffTokenView.as_view(), name="token_obtain_pair"),
     path("api/v1/auth/token/refresh/", StaffRefreshView.as_view(), name="token_refresh"),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

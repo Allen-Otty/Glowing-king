@@ -94,3 +94,48 @@ class StaffAccessTests(APITestCase):
         for _ in range(10):
             client.post("/django-admin/login/", {"username": "unknown", "password": "wrong"})
         self.assertEqual(client.post("/django-admin/login/", {"username": "unknown", "password": "wrong"}).status_code, 429)
+
+from io import BytesIO
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.exceptions import ValidationError
+from .models import GalleryItem
+from .media import normalize_photo, MediaForm
+
+class WebsiteMediaTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_published_slots_only_and_latest_selection(self):
+        GalleryItem.objects.create(title="Draft", category="farm:piggery", image="gallery/draft.webp", is_published=False)
+        GalleryItem.objects.create(title="Old", category="farm:piggery", image="gallery/old.webp", is_published=True)
+        GalleryItem.objects.create(title="Current", category="farm:piggery", image="gallery/current.webp", alt_text="Pigs", is_published=True)
+        GalleryItem.objects.create(title="Other", category="general", image="gallery/other.webp", is_published=True)
+        response = self.client.get("/api/v1/website-media/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.data), {"farm:piggery"})
+        self.assertTrue(response.data["farm:piggery"]["url"].endswith("/gallery/current.webp"))
+        self.assertEqual(response.data["farm:piggery"]["alt"], "Pigs")
+        self.assertEqual(self.client.post("/api/v1/website-media/", {}, format="json").status_code, 405)
+
+    def test_photo_is_resized_and_reencoded(self):
+        buf = BytesIO()
+        Image.new("RGB", (2200, 1100), "green").save(buf, "PNG")
+        result = normalize_photo(SimpleUploadedFile("farm.png", buf.getvalue(), content_type="image/png"))
+        self.assertTrue(result.name.endswith(".webp"))
+        with Image.open(result) as image:
+            self.assertEqual(image.size, (1920, 960))
+            self.assertEqual(image.format, "WEBP")
+
+    def test_rejects_disguised_non_image(self):
+        with self.assertRaises(ValidationError):
+            normalize_photo(SimpleUploadedFile("farm.jpg", b"<html>not a photo</html>", content_type="image/jpeg"))
+
+    def test_publication_requires_alt_and_photo(self):
+        form = MediaForm(data={"title":"Photo","media_type":"image","website_slot":"farm:piggery","is_published":True})
+        self.assertFalse(form.is_valid())
+        self.assertIn("image", form.errors)
+        self.assertIn("alt_text", form.errors)

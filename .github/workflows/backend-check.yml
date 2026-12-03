@@ -32,6 +32,7 @@ jobs:
       - name: Confirm migrations are current
         run: python manage.py makemigrations --check --dry-run
       - run: python manage.py migrate --noinput
+      - run: python manage.py collectstatic --noinput
       - run: python manage.py test
       - name: Audit Python dependencies
         run: pip install pip-audit && pip-audit
