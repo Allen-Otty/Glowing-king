@@ -18,6 +18,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: WhatsApp quote regression tests
+        run: node --experimental-strip-types --test tests/whatsapp.test.mjs
       - name: Type-check and build
         run: npm run build
 
