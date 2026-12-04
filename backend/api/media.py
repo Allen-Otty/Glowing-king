@@ -5,7 +5,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from django import forms
 from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
 from django.core.exceptions import ValidationError
-from .models import GalleryItem, Product, Farm, Article
+from .models import GalleryItem, Product, Farm, Article, SitePage, PageSection
 
 SLOTS = {
     "home:hero": "Homepage hero",
@@ -124,3 +124,20 @@ class MediaForm(PhotoForm):
             if not cleaned.get("alt_text", "").strip():
                 self.add_error("alt_text", "Describe the photo for accessibility.")
         return cleaned
+
+
+
+class SitePageForm(PhotoForm):
+    photo_field = "hero_image"
+
+    class Meta:
+        model = SitePage
+        fields = "__all__"
+
+
+class PageSectionForm(PhotoForm):
+    photo_field = "image"
+
+    class Meta:
+        model = PageSection
+        fields = "__all__"

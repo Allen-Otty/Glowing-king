@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
 import { enquiryLink } from '../data'
-import { SitePhoto, useSiteData } from '../siteData'
+import { SitePhoto, useSiteData, usePage } from '../siteData'
+import { CmsPageMeta, CmsPageSections } from '../CmsPageSections'
 
 const photo = (id: string) => 'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=1200&q=85'
-function Intro({tag,title,desc}:{tag:string,title:string,desc:string}) {
-  return <section className="page-intro"><span className="eyebrow">{tag}</span><h1>{title}</h1><p>{desc}</p></section>
+function Intro({tag,title,desc,pageKey}:{tag:string,title:string,desc:string,pageKey?:string}) {
+  const page=usePage(pageKey||'')
+  return <>{pageKey&&<CmsPageMeta pageKey={pageKey}/>}<section className="page-intro"><span className="eyebrow">{page?.heroTag||tag}</span><h1>{page?.title||title}</h1><p>{page?.description||desc}</p>{page?.heroImage&&<img className="cms-page-hero-image" src={page.heroImage} alt="" loading="lazy"/>}</section></>
 }
 const content = {
  livestock: {tag:'LIVESTOCK',title:'Quality livestock genetics.',desc:'Elfarm raises pigs, indigenous poultry, dairy goats and rabbits, with an emphasis on quality breeding genetics and commercially viable farm enterprises.',icon:'🐐',points:['Piggery unit','Indigenous poultry unit','Dairy goat unit','Rabbit unit','Enquiries about breeding stock, availability and practical husbandry support']},
@@ -19,15 +21,22 @@ const content = {
 
 export function ServiceDetail({kind}:{kind:keyof typeof content}) {
  const item=content[kind]
- return <><Intro tag={item.tag} title={item.title} desc={item.desc}/><section className="split-section section"><SitePhoto slot={"service:"+({feeds:"animal-feeds",veterinary:"veterinary-support",management:"farm-management"}[kind as "feeds"|"veterinary"|"management"]||kind)} className="detail-photo" alt={item.tag}/><div><span className="eyebrow">HOW WE CAN SUPPORT</span><h2>Good decisions begin with <em>useful support.</em></h2><p>Talk to our team in Luanda, Vihiga County about your farm, production goals and the support you need.</p><ul className="detail-points">{item.points.map(point=><li key={point}><CheckCircle2 size={17}/>{point}</li>)}</ul><Link to="/contact" className="button button-dark">Discuss this service <ArrowUpRight size={16}/></Link></div></section></>
+ const pageKey=kind==='feeds'?'animal-feeds':kind==='veterinary'?'veterinary-support':kind==='management'?'farm-management':kind
+ const page=usePage(pageKey)
+ if(page?.useCmsLayout&&page.sections.length>0)return <><Intro pageKey={pageKey} tag={item.tag} title={item.title} desc={item.desc}/><CmsPageSections pageKey={pageKey}/></>
+ return <><Intro pageKey={pageKey} tag={item.tag} title={item.title} desc={item.desc}/><section className="split-section section"><SitePhoto slot={"service:"+({feeds:"animal-feeds",veterinary:"veterinary-support",management:"farm-management"}[kind as "feeds"|"veterinary"|"management"]||kind)} className="detail-photo" alt={item.tag}/><div><span className="eyebrow">HOW WE CAN SUPPORT</span><h2>Good decisions begin with <em>useful support.</em></h2><p>Talk to our team in Luanda, Vihiga County about your farm, production goals and the support you need.</p><ul className="detail-points">{item.points.map(point=><li key={point}><CheckCircle2 size={17}/>{point}</li>)}</ul><Link to="/contact" className="button button-dark">Discuss this service <ArrowUpRight size={16}/></Link></div></section></>
 }
 export function Gallery() {
  const {gallery,galleryState}=useSiteData()
+ const page=usePage('gallery')
  const [category,setCategory]=useState('All')
+ if(page?.useCmsLayout&&page.sections.length>0)return <><Intro pageKey="gallery" tag="GALLERY" title="A closer look at agriculture in action." desc="Explore photographs published by Elfarm Agro Ventures."/><CmsPageSections pageKey="gallery"/></>
  const categories=['All',...new Set(gallery.map(g=>g.category))]
  const items=gallery.filter(g=>category==='All'||g.category===category)
- return <><Intro tag="GALLERY" title="A closer look at agriculture in action." desc="Explore photographs published by Elfarm Agro Ventures."/><section className="section gallery-section">{galleryState==='loading'&&<p role="status">Loading gallery…</p>}{galleryState==='error'&&<p role="alert">Gallery temporarily unavailable.</p>}{(galleryState==='static'||(galleryState==='ready'&&!gallery.length))&&<p>Farm photographs will appear here when published.</p>}{gallery.length>0&&<><div className="filters gallery-filters">{categories.map(c=><button key={c} className={category===c?'active':''} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="gallery-grid">{items.map((g,i)=><figure key={g.id}><img src={g.url} alt={g.alt} loading="lazy"/><figcaption><span>{i+1}</span><b>{g.title}</b></figcaption></figure>)}</div></>}</section></>
+ return <><Intro pageKey="gallery" tag="GALLERY" title="A closer look at agriculture in action." desc="Explore photographs published by Elfarm Agro Ventures."/><section className="section gallery-section">{galleryState==='loading'&&<p role="status">Loading gallery…</p>}{galleryState==='error'&&<p role="alert">Gallery temporarily unavailable.</p>}{(galleryState==='static'||(galleryState==='ready'&&!gallery.length))&&<p>Farm photographs will appear here when published.</p>}{gallery.length>0&&<><div className="filters gallery-filters">{categories.map(c=><button key={c} className={category===c?'active':''} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="gallery-grid">{items.map((g,i)=><figure key={g.id}><img src={g.url} alt={g.alt} loading="lazy"/><figcaption><span>{i+1}</span><b>{g.title}</b></figcaption></figure>)}</div></>}</section></>
 }
 export function Events() {
- return <><Intro tag="FARMER EDUCATION & VISITS" title="Learn together. Put knowledge to work." desc="Elfarm offers individual and community-level extension education, farm visits and consultations. Contact us about current arrangements."/><section className="split-section section"><SitePhoto slot="service:extension" className="detail-photo" alt="Farmer education"/><div><span className="eyebrow">FARMER SUPPORT</span><h2>Request a <em>learning visit.</em></h2><p>Discuss livestock, horticulture or farm management with our team. No event dates have been confirmed.</p><a className="button button-dark" href={enquiryLink('Farmer training or farm visit enquiry','Name: \nContact: \nTopic: \nPreferred date: ')}>Enquire by email <ArrowUpRight size={16}/></a></div></section></>
+ const page=usePage('events')
+ if(page?.useCmsLayout&&page.sections.length>0)return <><Intro pageKey="events" tag="FARMER EDUCATION & VISITS" title="Learn together. Put knowledge to work." desc="Elfarm offers individual and community-level extension education, farm visits and consultations. Contact us about current arrangements."/><CmsPageSections pageKey="events"/></>
+ return <><Intro pageKey="events" tag="FARMER EDUCATION & VISITS" title="Learn together. Put knowledge to work." desc="Elfarm offers individual and community-level extension education, farm visits and consultations. Contact us about current arrangements."/><section className="split-section section"><SitePhoto slot="service:extension" className="detail-photo" alt="Farmer education"/><div><span className="eyebrow">FARMER SUPPORT</span><h2>Request a <em>learning visit.</em></h2><p>Discuss livestock, horticulture or farm management with our team. No event dates have been confirmed.</p><a className="button button-dark" href={enquiryLink('Farmer training or farm visit enquiry','Name: \nContact: \nTopic: \nPreferred date: ')}>Enquire by email <ArrowUpRight size={16}/></a></div></section></>
 }

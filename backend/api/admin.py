@@ -1,13 +1,13 @@
 from django.contrib import admin
 from django.conf import settings
 from django.utils.html import format_html
-from .media import ProductForm, FarmForm, ArticleForm, MediaForm
+from .media import ProductForm, FarmForm, ArticleForm, MediaForm, SitePageForm, PageSectionForm
 
 admin.site.site_header = 'Elfarm Agro Ventures — Staff Console'
 admin.site.site_title = 'Elfarm Staff'
 admin.site.index_title = 'Farm and business management'
 admin.site.site_url = settings.FRONTEND_URL + '/' if settings.FRONTEND_URL else '/'
-from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
+from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product, SitePage, PageSection
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -94,3 +94,42 @@ class FarmVisitAdmin(admin.ModelAdmin):
 class EventRegistrationAdmin(admin.ModelAdmin):
     list_display = ("name", "event", "attendees", "status", "created_at")
     list_filter = ("status", "event")
+
+
+
+class PageSectionInline(admin.StackedInline):
+    model = PageSection
+    form = PageSectionForm
+    extra = 0
+    ordering = ("sort_order", "pk")
+    fieldsets = (
+        ("Section content", {"fields": ("sort_order", "section_type", "eyebrow", "heading", "body", "bullets", "image", "image_position")}),
+        ("Call to action and appearance", {"fields": ("button_label", "button_url", "background", "is_published")}),
+    )
+
+
+@admin.register(SitePage)
+class SitePageAdmin(admin.ModelAdmin):
+    form = SitePageForm
+    list_display = ("name", "slug", "is_published", "use_cms_layout", "updated_at")
+    list_filter = ("is_published", "use_cms_layout")
+    search_fields = ("name", "slug", "title", "description", "seo_title")
+    readonly_fields = ("created_at", "updated_at")
+    inlines = [PageSectionInline]
+    save_on_top = True
+    fieldsets = (
+        ("Page identity", {"fields": ("name", "slug", "is_published", "use_cms_layout")}),
+        ("Page heading and image", {"fields": ("hero_tag", "title", "description", "hero_image")}),
+        ("Hero buttons", {"fields": ("primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url")}),
+        ("Search engine preview", {"fields": ("seo_title", "seo_description")}),
+        ("Record timestamps", {"fields": ("created_at", "updated_at")}),
+    )
+
+
+@admin.register(PageSection)
+class PageSectionAdmin(admin.ModelAdmin):
+    form = PageSectionForm
+    list_display = ("heading", "page", "section_type", "sort_order", "is_published")
+    list_filter = ("page", "section_type", "background", "is_published")
+    search_fields = ("heading", "eyebrow", "body", "page__name")
+    ordering = ("page__name", "sort_order")

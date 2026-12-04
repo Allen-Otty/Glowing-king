@@ -1,6 +1,6 @@
 from django.db import transaction
 from rest_framework import serializers
-from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
+from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product, SitePage, PageSection
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -113,3 +113,22 @@ class EventRegistrationSerializer(CustomerSubmissionSerializer):
     class Meta(CustomerSubmissionSerializer.Meta):
         model = EventRegistration
         fields = CustomerSubmissionSerializer.Meta.fields + ["event", "attendees"]
+
+
+
+class PageSectionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PageSection
+        fields = ["id", "section_type", "eyebrow", "heading", "body", "bullets", "image", "image_position", "button_label", "button_url", "background", "sort_order"]
+
+
+class SitePageSerializer(serializers.ModelSerializer):
+    sections = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SitePage
+        fields = ["slug", "name", "hero_tag", "title", "description", "hero_image", "primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url", "seo_title", "seo_description", "use_cms_layout", "sections"]
+
+    def get_sections(self, obj):
+        sections = obj.sections.filter(is_published=True).order_by("sort_order", "pk")
+        return PageSectionSerializer(sections, many=True, context=self.context).data

@@ -229,3 +229,66 @@ class FarmVisitRequest(CustomerSubmission):
 class EventRegistration(CustomerSubmission):
     event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="registrations")
     attendees = models.PositiveIntegerField(default=1)
+
+
+
+class SitePage(TimeStampedModel):
+    """Editable copy and section layout for a public website route."""
+    slug = models.SlugField(max_length=100, unique=True, help_text="Route key, e.g. home, about, services, farms, shop, knowledge, contact, gallery or events.")
+    name = models.CharField(max_length=120, help_text="Internal page name shown in the staff CMS.")
+    hero_tag = models.CharField(max_length=120, blank=True)
+    title = models.CharField(max_length=240, blank=True)
+    description = models.TextField(blank=True)
+    hero_image = models.ImageField(upload_to="pages/", blank=True)
+    primary_button_label = models.CharField(max_length=80, blank=True)
+    primary_button_url = models.CharField(max_length=500, blank=True)
+    secondary_button_label = models.CharField(max_length=80, blank=True)
+    secondary_button_url = models.CharField(max_length=500, blank=True)
+    seo_title = models.CharField(max_length=70, blank=True)
+    seo_description = models.CharField(max_length=160, blank=True)
+    use_cms_layout = models.BooleanField(default=False, help_text="When enabled and at least one section is published, the CMS sections replace the page's built-in body layout.")
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def __str__(self):
+        return self.name
+
+
+class PageSection(TimeStampedModel):
+    class SectionType(models.TextChoices):
+        TEXT = "text", "Text section"
+        IMAGE_TEXT = "image_text", "Image and text"
+        FEATURE_LIST = "feature_list", "Feature list"
+        CALLOUT = "callout", "Callout"
+        CTA = "cta", "Call to action"
+
+    class Background(models.TextChoices):
+        WHITE = "white", "White"
+        LIGHT = "light", "Light"
+        DARK = "dark", "Dark green"
+
+    class ImagePosition(models.TextChoices):
+        LEFT = "left", "Image left"
+        RIGHT = "right", "Image right"
+
+    page = models.ForeignKey(SitePage, on_delete=models.CASCADE, related_name="sections")
+    section_type = models.CharField(max_length=16, choices=SectionType.choices, default=SectionType.TEXT)
+    eyebrow = models.CharField(max_length=120, blank=True)
+    heading = models.CharField(max_length=240, blank=True)
+    body = models.TextField(blank=True, help_text="Plain text. Separate paragraphs with a blank line.")
+    bullets = models.TextField(blank=True, help_text="Optional list: enter one item per line.")
+    image = models.ImageField(upload_to="page-sections/", blank=True)
+    image_position = models.CharField(max_length=8, choices=ImagePosition.choices, default=ImagePosition.LEFT)
+    button_label = models.CharField(max_length=80, blank=True)
+    button_url = models.CharField(max_length=500, blank=True, help_text="Use a site path such as /contact or a full HTTPS URL.")
+    background = models.CharField(max_length=8, choices=Background.choices, default=Background.WHITE)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("sort_order", "pk")
+
+    def __str__(self):
+        return self.heading or f"{self.page.name} section"
