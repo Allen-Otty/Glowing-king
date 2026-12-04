@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {normalizeWhatsAppNumber, whatsappQuoteUrl, catalogueCheckoutUrl, ELFARM_WHATSAPP_NUMBER} from '../src/whatsapp.ts'
+import {normalizeWhatsAppNumber, whatsappQuoteUrl, catalogueCheckoutUrl, ELFARM_WHATSAPP_NUMBER, normalizeWhatsAppShareUrl} from '../src/whatsapp.ts'
 
 test('normalizes international number without guessing local country code', () => {
  assert.equal(normalizeWhatsAppNumber('+254 712 345 678'), '254712345678')
@@ -31,4 +31,12 @@ test('catalogue checkout always targets the owner-confirmed public number withou
  assert.ok(url.searchParams.get('text').includes('Animal feeds × 1'))
  assert.ok(url.searchParams.get('text').includes('Seeds × 1'))
  assert.equal(catalogueCheckoutUrl([]),null)
+})
+
+test('accepts only secure WhatsApp catalogue/product share links', () => {
+ assert.equal(normalizeWhatsAppShareUrl('https://wa.me/c/254719728383'), 'https://wa.me/c/254719728383')
+ assert.equal(normalizeWhatsAppShareUrl('https://api.whatsapp.com/send?phone=254719728383'), 'https://api.whatsapp.com/send?phone=254719728383')
+ assert.equal(normalizeWhatsAppShareUrl('http://wa.me/c/example'), undefined)
+ assert.equal(normalizeWhatsAppShareUrl('https://evil.example/catalog'), undefined)
+ assert.equal(normalizeWhatsAppShareUrl('https://user:pass@wa.me/c/example'), undefined)
 })

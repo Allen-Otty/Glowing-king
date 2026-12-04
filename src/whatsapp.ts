@@ -31,3 +31,17 @@ export const ELFARM_WHATSAPP_NUMBER = '254719728383'
 export function catalogueCheckoutUrl(items: ReadonlyArray<{name: string; quantity: number}>): string | null {
   return whatsappQuoteUrl(ELFARM_WHATSAPP_NUMBER, items)
 }
+
+/** Accept only secure links hosted by WhatsApp for catalogue/product sharing. */
+export function normalizeWhatsAppShareUrl(value: string | undefined): string | undefined {
+  if (!value?.trim()) return undefined
+  try {
+    const url = new URL(value.trim())
+    const host = url.hostname.toLowerCase()
+    const trustedHost = host === 'wa.me' || host === 'whatsapp.com' || host.endsWith('.whatsapp.com')
+    if (url.protocol !== 'https:' || !trustedHost || url.username || url.password || url.port || url.hash) return undefined
+    return url.toString()
+  } catch {
+    return undefined
+  }
+}

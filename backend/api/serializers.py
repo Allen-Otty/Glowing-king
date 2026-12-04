@@ -15,7 +15,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "slug", "category", "category_id", "summary", "description", "pack_size", "price", "price_label", "image", "is_featured"]
+        fields = ["id", "name", "slug", "sku", "category", "category_id", "summary", "description", "pack_size", "price", "regular_price", "sale_price", "price_label", "availability", "image", "whatsapp_product_url", "is_featured"]
 
 
 class FarmSerializer(serializers.ModelSerializer):
@@ -61,7 +61,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         product_ids = [item["product_id"] for item in items]
         if len(set(product_ids)) != len(product_ids):
             raise serializers.ValidationError("Combine duplicate products into a single line.")
-        active_ids = set(Product.objects.filter(id__in=product_ids, status=Product.Status.ACTIVE).values_list("id", flat=True))
+        active_ids = set(Product.objects.filter(id__in=product_ids, status=Product.Status.ACTIVE).exclude(availability=Product.Availability.OUT_OF_STOCK).values_list("id", flat=True))
         missing = set(product_ids) - active_ids
         if missing:
             raise serializers.ValidationError("One or more selected products are unavailable.")

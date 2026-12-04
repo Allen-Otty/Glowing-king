@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { products } from './data'
+import { normalizeWhatsAppShareUrl } from './whatsapp'
 
 type WebsitePhoto = {url:string;alt:string}
-export type CatalogueProduct = {id:number;name:string;category:string;pack:string;price:string;image?:string;featured?:boolean;fallback?:boolean}
+export type CatalogueProduct = {id:number;name:string;category:string;pack:string;price:string;regularPrice?:string;salePrice?:string;sku?:string;availability:'in_stock'|'on_request'|'out_of_stock';whatsappProductUrl?:string;image?:string;featured?:boolean;fallback?:boolean}
 export type GalleryPhoto={id:number;title:string;category:string;url:string;alt:string}
-type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error'}
-const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,fallback:true}))
+type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string}
+const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,availability:'on_request' as const,fallback:true}))
 const base=(()=>{try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
-const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static'})
+const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)
+const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl})
 async function getJson(url:string,signal:AbortSignal){
  const response=await fetch(url,{signal,credentials:'omit',headers:{Accept:'application/json'}})
  if(!response.ok)throw Error('Website data unavailable')
@@ -56,14 +58,14 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/products/').pathname||++pages>50)throw Error('Unexpected catalogue pagination')
     const data=await getJson(candidate.href,controller.signal)
     if(!Array.isArray(data.results))throw Error('Invalid catalogue')
-    for(const p of data.results){rows.push({id:p.id,name:p.name,category:p.category.name,pack:p.pack_size||p.summary||'Availability on request',price:p.price!==null&&p.price!==undefined?'KES '+p.price:(p.price_label||'Request price'),image:safeUrl(p.image),featured:p.is_featured})}
+    for(const p of data.results){rows.push({id:p.id,name:p.name,category:p.category.name,pack:p.pack_size||p.summary||'Availability on request',price:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:(p.price!==null&&p.price!==undefined?'KES '+p.price:(p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:(p.price_label||'Request price'))),regularPrice:p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:undefined,salePrice:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:undefined,sku:typeof p.sku==='string'?p.sku:undefined,availability:['in_stock','on_request','out_of_stock'].includes(p.availability)?p.availability:'on_request',whatsappProductUrl:normalizeWhatsAppShareUrl(p.whatsapp_product_url),image:safeUrl(p.image),featured:p.is_featured})}
     next=data.next
    }
    setCatalogue(rows);setState('ready')
   })().catch(()=>{if(!controller.signal.aborted)setState('error')})
   return ()=>controller.abort()
  },[])
- return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState}}>{children}</Context.Provider>
+ return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl}}>{children}</Context.Provider>
 }
 export const useSiteData=()=>useContext(Context)
 export function SitePhoto({slot,className='',image,alt}:{slot?:string;className?:string;image?:string;alt:string}){

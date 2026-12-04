@@ -1,4 +1,6 @@
 from rest_framework.test import APITestCase
+from decimal import Decimal
+from django.core.exceptions import ValidationError
 from .models import Category, Product
 
 
@@ -36,6 +38,39 @@ class PublicApiTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["items"][0]["quantity"], 2)
+
+    def test_public_catalogue_exposes_cms_managed_commerce_fields(self):
+        self.product.sku = "FEED-001"
+        self.product.regular_price = Decimal("300.00")
+        self.product.sale_price = Decimal("200.00")
+        self.product.availability = Product.Availability.IN_STOCK
+        self.product.whatsapp_product_url = "https://wa.me/p/123456789/254719728383"
+        self.product.save()
+        response = self.client.get("/api/v1/products/")
+        item = response.data["results"][0]
+        self.assertEqual(item["sku"], "FEED-001")
+        self.assertEqual(item["regular_price"], "300.00")
+        self.assertEqual(item["sale_price"], "200.00")
+        self.assertEqual(item["availability"], "in_stock")
+        self.assertEqual(item["whatsapp_product_url"], "https://wa.me/p/123456789/254719728383")
+        self.assertIn("image", item)
+
+    def test_discounted_price_must_not_exceed_regular_price(self):
+        self.product.regular_price = Decimal("200.00")
+        self.product.sale_price = Decimal("250.00")
+        with self.assertRaises(ValidationError):
+            self.product.full_clean()
+
+    def test_out_of_stock_product_cannot_be_ordered(self):
+        self.product.availability = Product.Availability.OUT_OF_STOCK
+        self.product.save()
+        response = self.client.post("/api/v1/orders/", {
+            "customer_name": "Test customer",
+            "phone": "0700000000",
+            "delivery_location": "Kisumu",
+            "items": [{"product_id": self.product.id, "quantity": 1}],
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
 
 
 from django.contrib.auth import get_user_model
