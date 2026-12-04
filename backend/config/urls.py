@@ -2,6 +2,9 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
+from django.http import JsonResponse
+from django.db import connection
+from django.db.utils import DatabaseError
 from rest_framework.routers import DefaultRouter
 from api.security import StaffTokenView, StaffRefreshView
 from api import views
@@ -18,7 +21,17 @@ router.register("enquiries", views.EnquiryViewSet, basename="enquiry")
 router.register("farm-visits", views.FarmVisitViewSet, basename="farm-visit")
 router.register("event-registrations", views.EventRegistrationViewSet, basename="event-registration")
 
+def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        return JsonResponse({"status": "unavailable"}, status=503)
+    return JsonResponse({"status": "ok"})
+
 urlpatterns = [
+    path("health/", health),
     path("django-admin/", admin.site.urls),
     path("api/v1/website-media/", views.website_media, name="website_media"),
     path("api/v1/", include(router.urls)),

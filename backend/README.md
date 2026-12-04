@@ -61,3 +61,6 @@ Photos are resized to max 1920px, re-encoded as WebP and metadata stripped on ad
 A committed initial migration baseline is included; CI checks it against the current models. Verify schema parity before applying it to an existing database; do not blindly fake or reapply migrations. Test deployment against a disposable database first. Local media serving is DEBUG-only. The frontend uses the static enquiry catalogue only when no API is configured; once configured, failed/empty API responses never fall back to stale stock or prices. Live quotation and enquiry submission is a separate phase; currently email only.
 
 After the schema is verified, run `python manage.py seed_elfarm_catalogue` manually to create missing draft products and farm units based on the owner’s supplied details. It never changes existing records or publishes drafts. Review product names, images and prices, then activate approved records in Django Admin. This command has not been run on any live database.
+
+## Preferred hosting
+See [free deployment guide](../DEPLOY-FREE.md) for Neon, Cloudinary, Render and Cloudflare Pages. Production refuses ephemeral SQLite and local-only media storage.

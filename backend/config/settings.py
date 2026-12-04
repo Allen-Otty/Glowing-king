@@ -14,6 +14,8 @@ if not DEBUG and (len(SECRET_KEY) < 50 or SECRET_KEY.startswith(("unsafe-", "rep
 if DEBUG and not SECRET_KEY:
     SECRET_KEY = "unsafe-development-only-key-not-for-production"
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
@@ -46,11 +48,17 @@ TEMPLATES = [{
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+if not DEBUG and not os.getenv("DATABASE_URL"):
+    raise ImproperlyConfigured("Production requires DATABASE_URL; ephemeral SQLite is disabled.")
 DATABASES = {"default": dj_database_url.config(
     default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-    conn_max_age=600,
+    conn_max_age=60,
     conn_health_checks=True,
 )}
+if not DEBUG and DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+    raise ImproperlyConfigured("Production requires PostgreSQL.")
+if not DEBUG:
+    DATABASES["default"]["OPTIONS"]["sslmode"] = "require"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -135,3 +143,11 @@ if os.getenv("MEDIA_S3_BUCKET"):
             "url_protocol": "https:",
         },
     }
+
+# Cloudinary is the preferred free-tier public image provider.
+if os.getenv("CLOUDINARY_URL"):
+    if os.getenv("MEDIA_S3_BUCKET"):
+        raise ImproperlyConfigured("Choose a single media provider.")
+    STORAGES["default"] = {"BACKEND": "api.cloudinary_storage.ElfarmCloudinaryStorage"}
+elif not DEBUG and not os.getenv("MEDIA_S3_BUCKET"):
+    raise ImproperlyConfigured("Configure persistent media storage before production deployment.")

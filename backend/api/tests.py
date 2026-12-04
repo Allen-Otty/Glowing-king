@@ -155,3 +155,17 @@ class BootstrapCatalogueTests(APITestCase):
         self.assertEqual(Product.objects.count(), 9)
         self.assertEqual(Farm.objects.count(), 5)
         self.assertEqual(product.price_label, "Owner-edited label")
+
+class HostingTests(APITestCase):
+    def test_health_checks_database(self):
+        self.assertEqual(self.client.get("/health/").json(), {"status":"ok"})
+
+    def test_cloudinary_storage_upload_is_signed_and_nonoverwriting(self):
+        from unittest.mock import patch
+        from .cloudinary_storage import ElfarmCloudinaryStorage
+        store = ElfarmCloudinaryStorage()
+        photo = SimpleUploadedFile("farm.webp", b"image bytes", content_type="image/webp")
+        with patch("api.cloudinary_storage.uploader.upload", return_value={"public_id":"elfarm/gallery/test"}) as upload:
+            self.assertEqual(store._save("gallery/test.webp", photo), "gallery/test.webp")
+            self.assertEqual(upload.call_args.kwargs["public_id"], "elfarm/gallery/test")
+            self.assertFalse(upload.call_args.kwargs["overwrite"])
