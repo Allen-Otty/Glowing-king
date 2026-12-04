@@ -16,3 +16,6 @@ Set FRONTEND_URL in Render to the actual deployed public frontend HTTPS origin (
 
 ## WhatsApp catalogue quotations
 Set the verified business WhatsApp number as `VITE_WHATSAPP_NUMBER` in the frontend host (Vercel or Cloudflare Pages). Use the international number with country code, without a leading local zero; e.g. a Kenyan number starts with 254. Rebuild the frontend after saving. Catalogue quotation buttons use WhatsApp click-to-chat with a URL-encoded list of products and quantities. The customer reviews and sends the message in WhatsApp. No WhatsApp Business API, paid service or secret key is needed. When the number is missing or invalid, no message is routed to an unknown recipient. Other contact forms retain their existing email behavior. This does not create a backend order record.
+
+## Vercel direct links (existing frontend)
+The root `vercel.json` enables the React Router SPA fallback on Vercel. Deploy with the repository root, Vite framework and `dist` output. Do not enable cleanUrls unless the rewrite destination is also adjusted. After deployment, directly load `/shop`, `/contact`, and `/admin`, refresh each page, and confirm the assets load and the correct route renders. Test quotation click-to-chat with the configured public WhatsApp number. Cloudflare Pages retains its separate `public/_redirects` configuration.
