@@ -2,6 +2,7 @@ import os
 from datetime import timedelta
 from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
+from urllib.parse import urlsplit
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -79,7 +80,23 @@ STORAGES = {
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Public frontend origin for Django Admin's View Site link and the API CORS allowlist.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+if FRONTEND_URL:
+    try:
+        frontend = urlsplit(FRONTEND_URL)
+        valid_scheme = frontend.scheme == "https" or (
+            DEBUG and frontend.scheme == "http" and frontend.hostname in {"localhost", "127.0.0.1"}
+        )
+        if not valid_scheme or not frontend.hostname or frontend.username or frontend.password or frontend.path or frontend.query or frontend.fragment:
+            raise ValueError("Invalid frontend origin")
+        frontend.port  # Validate port syntax.
+    except ValueError as exc:
+        raise ImproperlyConfigured("FRONTEND_URL must be a valid HTTPS website origin without a path or credentials.") from exc
+
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if origin.strip()]
+if FRONTEND_URL and FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "http://localhost:5173").split(",") if origin.strip()]
 
 REST_FRAMEWORK = {

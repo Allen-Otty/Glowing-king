@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponseRedirect
 from django.db import connection
 from django.db.utils import DatabaseError
 from rest_framework.routers import DefaultRouter
@@ -30,7 +30,18 @@ def health(request):
         return JsonResponse({"status": "unavailable"}, status=503)
     return JsonResponse({"status": "ok"})
 
+def homepage(request):
+    if settings.FRONTEND_URL:
+        return HttpResponseRedirect(settings.FRONTEND_URL + "/")
+    return JsonResponse({
+        "service": "Elfarm Agro Ventures API",
+        "admin": "/django-admin/",
+        "api": "/api/v1/",
+        "health": "/health/",
+    })
+
 urlpatterns = [
+    path("", homepage, name="homepage"),
     path("health/", health),
     path("django-admin/", admin.site.urls),
     path("api/v1/website-media/", views.website_media, name="website_media"),

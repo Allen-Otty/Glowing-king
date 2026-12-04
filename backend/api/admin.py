@@ -1,10 +1,12 @@
 from django.contrib import admin
+from django.conf import settings
 from django.utils.html import format_html
 from .media import ProductForm, FarmForm, ArticleForm, MediaForm
 
 admin.site.site_header = 'Elfarm Agro Ventures — Staff Console'
 admin.site.site_title = 'Elfarm Staff'
 admin.site.index_title = 'Farm and business management'
+admin.site.site_url = settings.FRONTEND_URL + '/' if settings.FRONTEND_URL else '/'
 from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product
 
 @admin.register(Category)
