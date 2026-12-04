@@ -10,3 +10,6 @@ This configuration creates one Render Free Python web service and no Render data
 7. Render Free sleeps after inactivity; first requests can be slow. Monitor free allowances, backup database and photos, and configure stronger shared rate limiting before accepting sensitive customer data. Do not upgrade or enable paid add-ons without approval.
 
 The original Vercel deployment is intentionally retained until the Pages replacement is verified. This repository does not provision services or contain secrets.
+
+## Public website navigation
+Set FRONTEND_URL in Render to the actual deployed public frontend HTTPS origin (no path or trailing slash). Django Admin's View Site link and the backend root redirect to this origin; it is also added to the API CORS allowlist. Without FRONTEND_URL, the backend root displays service links rather than a 404. Do not set this to the Render backend itself. Redeploy Render after saving.

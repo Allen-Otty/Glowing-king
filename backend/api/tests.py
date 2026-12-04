@@ -169,3 +169,16 @@ class HostingTests(APITestCase):
             self.assertEqual(store._save("gallery/test.webp", photo), "gallery/test.webp")
             self.assertEqual(upload.call_args.kwargs["public_id"], "elfarm/gallery/test")
             self.assertFalse(upload.call_args.kwargs["overwrite"])
+
+class PublicSiteNavigationTests(APITestCase):
+    @override_settings(FRONTEND_URL="")
+    def test_backend_root_without_frontend_returns_service_links(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["admin"], "/django-admin/")
+
+    @override_settings(FRONTEND_URL="https://elfarm.example")
+    def test_backend_root_redirects_to_configured_frontend(self):
+        response = self.client.get("/?next=https://other.example")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "https://elfarm.example/")
