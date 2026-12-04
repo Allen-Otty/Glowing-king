@@ -4,7 +4,7 @@ from django.db.models import Q
 
 
 ROLE_PERMISSIONS = {
-    "Content Manager": ["category", "product", "farm", "article", "galleryitem", "event"],
+    "Content Manager": ["category", "product", "farm", "article", "galleryitem", "event", "sitepage", "pagesection"],
     "Sales & Order Manager": ["order", "orderitem", "enquiry", "eventregistration"],
     "Extension Officer": ["farm", "farmvisitrequest", "enquiry"],
 }

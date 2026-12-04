@@ -3,8 +3,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from .media import SLOTS
 from rest_framework.permissions import AllowAny, IsAdminUser
-from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, Product
-from .serializers import ArticleSerializer, CategorySerializer, EnquirySerializer, EventRegistrationSerializer, EventSerializer, FarmSerializer, FarmVisitSerializer, GalleryItemSerializer, OrderCreateSerializer, ProductSerializer
+from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, Product, SitePage
+from .serializers import ArticleSerializer, CategorySerializer, EnquirySerializer, EventRegistrationSerializer, EventSerializer, FarmSerializer, FarmVisitSerializer, GalleryItemSerializer, OrderCreateSerializer, ProductSerializer, SitePageSerializer
 
 
 class PublicReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
@@ -78,3 +78,9 @@ def website_media(request):
         if len(result) == len(SLOTS):
             break
     return Response(result)
+
+
+
+class SitePageViewSet(PublicReadOnlyViewSet):
+    queryset = SitePage.objects.filter(is_published=True).prefetch_related("sections").order_by("name")
+    serializer_class = SitePageSerializer

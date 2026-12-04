@@ -1,7 +1,7 @@
 from rest_framework.test import APITestCase
 from decimal import Decimal
 from django.core.exceptions import ValidationError
-from .models import Category, Product
+from .models import Category, Product, SitePage, PageSection
 
 
 class PublicApiTests(APITestCase):
@@ -72,6 +72,27 @@ class PublicApiTests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_public_site_pages_expose_only_published_sections_and_page_copy(self):
+        page = SitePage.objects.create(slug="about", name="About", hero_tag="ABOUT ELFARM",
+            title="Our story", description="Our updated public introduction.",
+            seo_title="About Elfarm", seo_description="Learn about Elfarm.", is_published=True)
+        PageSection.objects.create(page=page, heading="Published section", body="Visible content.")
+        PageSection.objects.create(page=page, heading="Draft section", body="Hidden content.", is_published=False)
+        SitePage.objects.create(slug="draft-page", name="Draft page", title="Not public", is_published=False)
+        response = self.client.get("/api/v1/pages/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        item = response.data["results"][0]
+        self.assertEqual(item["slug"], "about")
+        self.assertEqual(item["title"], "Our story")
+        self.assertEqual(item["seo_title"], "About Elfarm")
+        self.assertEqual(len(item["sections"]), 1)
+        self.assertEqual(item["sections"][0]["heading"], "Published section")
+
+    def test_public_site_pages_are_read_only(self):
+        response = self.client.post("/api/v1/pages/", {"slug": "test", "name": "Test", "title": "Test"}, format="json")
+        self.assertEqual(response.status_code, 405)
+
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -102,6 +123,8 @@ class StaffAccessTests(APITestCase):
     def test_content_staff_can_manage_products_but_not_customer_enquiries(self):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get("/django-admin/api/product/").status_code, 200)
+        self.assertEqual(self.client.get("/django-admin/api/sitepage/").status_code, 200)
+        self.assertEqual(self.client.get("/django-admin/api/pagesection/").status_code, 200)
         self.assertEqual(self.client.get("/django-admin/api/enquiry/").status_code, 403)
 
     def test_token_requires_staff(self):
