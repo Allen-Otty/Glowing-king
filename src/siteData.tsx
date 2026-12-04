@@ -8,7 +8,8 @@ export type GalleryPhoto={id:number;title:string;category:string;url:string;alt:
 type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string}
 const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,availability:'on_request' as const,fallback:true}))
 const base=(()=>{try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
-const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)\nconst Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl})
+const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)
+const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl})
 async function getJson(url:string,signal:AbortSignal){
  const response=await fetch(url,{signal,credentials:'omit',headers:{Accept:'application/json'}})
  if(!response.ok)throw Error('Website data unavailable')
