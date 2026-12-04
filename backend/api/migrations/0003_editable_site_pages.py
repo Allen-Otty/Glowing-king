@@ -46,39 +46,32 @@ def seed_default_pages(apps, schema_editor):
     SitePage = apps.get_model("api", "SitePage")
     PageSection = apps.get_model("api", "PageSection")
     for slug, name, tag, title, description in DEFAULT_PAGES:
-        defaults = {"name": name, "hero_tag": tag, "title": title, "description": description,
-                    "is_published": True, "use_cms_layout": False}
+        defaults = {
+            "name": name, "hero_tag": tag, "title": title, "description": description,
+            "is_published": True, "use_cms_layout": False,
+        }
         if slug == "home":
-            defaults.update({"primary_button_label": "Explore our products", "primary_button_url": "/shop",
-                             "secondary_button_label": "Speak to our team", "secondary_button_url": "/contact"})
-        page, _ = SitePage.objects.get_or_create(slug=slug, defaults=defaults)
+            defaults.update({
+                "primary_button_label": "Explore our products", "primary_button_url": "/shop",
+                "secondary_button_label": "Speak to our team", "secondary_button_url": "/contact",
+            })
+        SitePage.objects.get_or_create(slug=slug, defaults=defaults)
+
     for slug, order, kind, eyebrow, heading, body, bullets, button_label, button_url, background in DEFAULT_SECTIONS:
         page = SitePage.objects.get(slug=slug)
-        PageSection.objects.get_or_create(page=page, sort_order=order, defaults={
-            "section_type": kind, "eyebrow": eyebrow, "heading": heading, "body": body,
-            "bullets": bullets, "button_label": button_label, "button_url": button_url,
-            "background": background, "is_published": True,
-        })
-    Group = apps.get_model("auth", "Group")
-    Permission = apps.get_model("auth", "Permission")
-    group = Group.objects.filter(name="Content Manager").first()
-    if group:
-        permissions = Permission.objects.filter(content_type__app_label="api",
-            content_type__model__in=["sitepage", "pagesection"],
-            codename__in=["view_sitepage", "add_sitepage", "change_sitepage",
-                          "view_pagesection", "add_pagesection", "change_pagesection"])
-        group.permissions.add(*permissions)
+        PageSection.objects.get_or_create(
+            page=page,
+            sort_order=order,
+            defaults={
+                "section_type": kind, "eyebrow": eyebrow, "heading": heading, "body": body,
+                "bullets": bullets, "button_label": button_label, "button_url": button_url,
+                "background": background, "is_published": True,
+            },
+        )
 
 
 def unseed_default_pages(apps, schema_editor):
     SitePage = apps.get_model("api", "SitePage")
-    Group = apps.get_model("auth", "Group")
-    Permission = apps.get_model("auth", "Permission")
-    group = Group.objects.filter(name="Content Manager").first()
-    if group:
-        permissions = Permission.objects.filter(content_type__app_label="api",
-            content_type__model__in=["sitepage", "pagesection"])
-        group.permissions.remove(*permissions)
     SitePage.objects.filter(slug__in=[item[0] for item in DEFAULT_PAGES]).delete()
 
 

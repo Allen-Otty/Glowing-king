@@ -31,6 +31,7 @@ Staff console: `http://127.0.0.1:8000/django-admin/`
 - `GET /api/v1/articles/`
 - `GET /api/v1/gallery/`
 - `GET /api/v1/events/`
+- `GET /api/v1/pages/` — published page copy, SEO metadata and published sections
 - `POST /api/v1/orders/` — requires customer details and at least one active product
 - `POST /api/v1/enquiries/`
 - `POST /api/v1/farm-visits/`
@@ -40,7 +41,7 @@ Authentication: `POST /api/v1/auth/token/` and `POST /api/v1/auth/token/refresh/
 
 ## Security and launch notes
 - Public users can read published catalogue/content and create submissions only. They cannot edit or list customer records.
-- Staff manage records through Django Admin. Create named staff users and assign the minimum required permissions; do not share the superuser login.
+- Staff manage records through Django Admin. The Content Manager role includes website pages and sections. The Render start command refreshes role permissions after migrations. Create named staff users and assign the minimum required permissions; do not share the superuser login.
 - Set a unique random secret, DEBUG=False, explicit ALLOWED_HOSTS, CORS_ALLOWED_ORIGINS, CSRF_TRUSTED_ORIGINS and a managed PostgreSQL DATABASE_URL in production.
 - Uploaded media needs persistent object storage before horizontal/ephemeral deployment.
 - Add rate limiting, transactional email/WhatsApp delivery, M-Pesa Daraja payment verification, backups and monitoring before accepting live orders or payments.
@@ -64,3 +65,7 @@ After the schema is verified, run `python manage.py seed_elfarm_catalogue` manua
 
 ## Preferred hosting
 See [free deployment guide](../DEPLOY-FREE.md) for Neon, Cloudinary, Render and Cloudflare Pages. Production refuses ephemeral SQLite and local-only media storage.
+
+
+## Editable website pages
+Open Django Admin > Site pages. The initial migration creates page records for the homepage, About, Services, Farm Units, Catalogue, Knowledge Centre, Contact, Gallery, Events and service detail pages. Edit each page's eyebrow, heading, description, hero image, homepage buttons and SEO fields. Each page has inline, ordered sections (text, image + text, feature list, callout and CTA) with optional image uploads, bullet lists, background and links. Existing website layouts stay in place by default. To replace a page body with CMS-managed sections, edit the page, add or update the sections, then enable **Use CMS layout**. The homepage keeps its existing visual layout until that option is enabled. Public visitors can only read published pages and published sections; the public API is read-only.
