@@ -13,3 +13,6 @@ The original Vercel deployment is intentionally retained until the Pages replace
 
 ## Public website navigation
 Set FRONTEND_URL in Render to the actual deployed public frontend HTTPS origin (no path or trailing slash). Django Admin's View Site link and the backend root redirect to this origin; it is also added to the API CORS allowlist. Without FRONTEND_URL, the backend root displays service links rather than a 404. Do not set this to the Render backend itself. Redeploy Render after saving.
+
+## WhatsApp catalogue quotations
+Set the verified business WhatsApp number as `VITE_WHATSAPP_NUMBER` in the frontend host (Vercel or Cloudflare Pages). Use the international number with country code, without a leading local zero; e.g. a Kenyan number starts with 254. Rebuild the frontend after saving. Catalogue quotation buttons use WhatsApp click-to-chat with a URL-encoded list of products and quantities. The customer reviews and sends the message in WhatsApp. No WhatsApp Business API, paid service or secret key is needed. When the number is missing or invalid, no message is routed to an unknown recipient. Other contact forms retain their existing email behavior. This does not create a backend order record.

@@ -1,0 +1,27 @@
+/** Public click-to-chat link. No WhatsApp API credentials or automated message sending. */
+export function normalizeWhatsAppNumber(value: string | undefined): string | null {
+  const raw = (value || '').trim()
+  if (!/^\+?[\d\s()-]+$/.test(raw)) return null
+  const digits = raw.replace(/[^\d]/g, '')
+  // An explicitly configured international number, not a local 07... number.
+  return /^[1-9]\d{7,14}$/.test(digits) ? digits : null
+}
+export function whatsappQuoteUrl(number: string | undefined, items: ReadonlyArray<{name: string; quantity: number}>): string | null {
+  const recipient = normalizeWhatsAppNumber(number)
+  if (!recipient || !items.length || items.some(item => !item.name.trim() || !Number.isSafeInteger(item.quantity) || item.quantity <= 0)) return null
+  const lines = items.map(item => `- ${item.name} × ${item.quantity}`)
+  const message = [
+    'Hello Elfarm Agro Ventures,',
+    '',
+    'I would like a quotation for:',
+    ...lines,
+    '',
+    'Please confirm prices, availability and delivery options.',
+    '',
+    'Name: ',
+    'Town / county: ',
+    '',
+    'Thank you!'
+  ].join('\n')
+  return 'https://wa.me/' + recipient + '?text=' + encodeURIComponent(message)
+}
