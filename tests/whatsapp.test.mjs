@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {normalizeWhatsAppNumber, whatsappQuoteUrl} from '../src/whatsapp.ts'
+import {normalizeWhatsAppNumber, whatsappQuoteUrl, catalogueCheckoutUrl, ELFARM_WHATSAPP_NUMBER} from '../src/whatsapp.ts'
 
 test('normalizes international number without guessing local country code', () => {
  assert.equal(normalizeWhatsAppNumber('+254 712 345 678'), '254712345678')
@@ -21,4 +21,14 @@ test('refuses missing recipient, empty selection and invalid quantities', () => 
  assert.equal(whatsappQuoteUrl(undefined,[{name:'Seeds',quantity:1}]),null)
  assert.equal(whatsappQuoteUrl('254712345678',[]),null)
  assert.equal(whatsappQuoteUrl('254712345678',[{name:'Seeds',quantity:0}]),null)
+})
+
+test('catalogue checkout always targets the owner-confirmed public number without environment configuration', () => {
+ const url = new URL(catalogueCheckoutUrl([{name:'Animal feeds',quantity:1},{name:'Seeds',quantity:1}]))
+ assert.equal(ELFARM_WHATSAPP_NUMBER,'254719728383')
+ assert.equal(url.origin,'https://wa.me')
+ assert.equal(url.pathname,'/254719728383')
+ assert.ok(url.searchParams.get('text').includes('Animal feeds × 1'))
+ assert.ok(url.searchParams.get('text').includes('Seeds × 1'))
+ assert.equal(catalogueCheckoutUrl([]),null)
 })

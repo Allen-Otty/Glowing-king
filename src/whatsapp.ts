@@ -25,3 +25,9 @@ export function whatsappQuoteUrl(number: string | undefined, items: ReadonlyArra
   ].join('\n')
   return 'https://wa.me/' + recipient + '?text=' + encodeURIComponent(message)
 }
+
+/** Confirmed public business recipient. Catalogue checkout must always reach Elfarm. */
+export const ELFARM_WHATSAPP_NUMBER = '254719728383'
+export function catalogueCheckoutUrl(items: ReadonlyArray<{name: string; quantity: number}>): string | null {
+  return whatsappQuoteUrl(ELFARM_WHATSAPP_NUMBER, items)
+}
