@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
 
@@ -30,17 +31,47 @@ class Product(TimeStampedModel):
         ACTIVE = "active", "Active"
         ARCHIVED = "archived", "Archived"
 
+    class Availability(models.TextChoices):
+        IN_STOCK = "in_stock", "In stock"
+        ON_REQUEST = "on_request", "Availability on request"
+        OUT_OF_STOCK = "out_of_stock", "Out of stock"
+
     name = models.CharField(max_length=180)
     slug = models.SlugField(max_length=200, unique=True, blank=True)
+    sku = models.CharField(max_length=64, unique=True, null=True, blank=True,
+        help_text="Optional unique stock keeping unit for internal product tracking.")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     summary = models.CharField(max_length=280, blank=True)
     description = models.TextField(blank=True)
     pack_size = models.CharField(max_length=100, blank=True)
-    price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Legacy/current public price. Regular and discounted prices below take display priority when provided.")
+    regular_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    sale_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Optional discounted price. Enter a regular price as well.")
     price_label = models.CharField(max_length=80, blank=True, help_text="Use 'Request a quote' where no fixed price is published.")
-    image = models.ImageField(upload_to="products/", blank=True)
+    availability = models.CharField(max_length=16, choices=Availability.choices, default=Availability.ON_REQUEST)
+    image = models.ImageField(upload_to="products/", blank=True,
+        help_text="Public product photograph. Stored using the configured Cloudinary media storage.")
+    whatsapp_product_url = models.URLField(max_length=500, blank=True,
+        help_text="Optional HTTPS product-share link copied from the Elfarm WhatsApp Business catalogue.")
     is_featured = models.BooleanField(default=False)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        for field in ("price", "regular_price", "sale_price"):
+            amount = getattr(self, field)
+            if amount is not None and amount < 0:
+                errors[field] = "Price cannot be negative."
+        if self.sale_price is not None:
+            if self.regular_price is None:
+                errors["regular_price"] = "Enter a regular price when a discounted price is set."
+            elif self.sale_price > self.regular_price:
+                errors["sale_price"] = "Discounted price cannot exceed the regular price."
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         if not self.slug:

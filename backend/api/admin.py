@@ -17,12 +17,19 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     form = ProductForm
-    list_editable = ('price', 'status', 'is_featured')
-    readonly_fields = ('created_at', 'updated_at')
-    list_display = ("name", "category", "price", "status", "is_featured")
-    list_filter = ("status", "category", "is_featured")
-    search_fields = ("name", "summary", "description")
+    list_display = ("name", "sku", "category", "price", "regular_price", "sale_price", "availability", "status", "is_featured")
+    list_editable = ("availability", "status", "is_featured")
+    list_filter = ("status", "availability", "category", "is_featured")
+    search_fields = ("name", "sku", "summary", "description")
+    readonly_fields = ("created_at", "updated_at")
     prepopulated_fields = {"slug": ("name",)}
+    fieldsets = (
+        ("Product details", {"fields": ("name", "slug", "sku", "category", "summary", "description", "pack_size", "image")}),
+        ("Pricing and availability", {"fields": ("price", "regular_price", "sale_price", "price_label", "availability")}),
+        ("WhatsApp Business catalogue", {"fields": ("whatsapp_product_url",)}),
+        ("Website publishing", {"fields": ("is_featured", "status")}),
+        ("Record timestamps", {"fields": ("created_at", "updated_at")}),
+    )
 
 @admin.register(Farm)
 class FarmAdmin(admin.ModelAdmin):
