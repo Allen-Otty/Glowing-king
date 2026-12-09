@@ -9,6 +9,9 @@ from .models import GalleryItem, Product, Farm, Article, SitePage, PageSection
 
 SLOTS = {
     "home:hero": "Homepage hero",
+    "home:hero-slide-2": "Homepage slideshow — photo 2",
+    "home:hero-slide-3": "Homepage slideshow — photo 3",
+    "home:hero-slide-4": "Homepage slideshow — photo 4",
     "farm:piggery": "Piggery",
     "farm:indigenous-poultry": "Indigenous poultry",
     "farm:dairy-goats": "Dairy goats",
