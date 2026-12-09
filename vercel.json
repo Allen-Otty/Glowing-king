@@ -2,8 +2,47 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/cms-api/pages/",
+      "destination": "https://glowing-king.onrender.com/api/v1/pages/"
+    },
+    {
+      "source": "/cms-api/website-media/",
+      "destination": "https://glowing-king.onrender.com/api/v1/website-media/"
+    },
+    {
+      "source": "/cms-api/gallery/",
+      "destination": "https://glowing-king.onrender.com/api/v1/gallery/"
+    },
+    {
+      "source": "/cms-api/products/",
+      "destination": "https://glowing-king.onrender.com/api/v1/products/"
+    },
+    {
+      "source": "/cms-api/farms/",
+      "destination": "https://glowing-king.onrender.com/api/v1/farms/"
+    },
+    {
+      "source": "/cms-api/articles/",
+      "destination": "https://glowing-king.onrender.com/api/v1/articles/"
+    },
+    {
+      "source": "/cms-api/events/",
+      "destination": "https://glowing-king.onrender.com/api/v1/events/"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/cms-api/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
     }
   ]
 }

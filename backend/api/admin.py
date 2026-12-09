@@ -114,11 +114,22 @@ class SitePageAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "is_published", "use_cms_layout", "updated_at")
     list_filter = ("is_published", "use_cms_layout")
     search_fields = ("name", "slug", "title", "description", "seo_title")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "public_page_link", "public_api_link")
     inlines = [PageSectionInline]
     save_on_top = True
+
+    @admin.display(description="Public website")
+    def public_page_link(self, obj):
+        if not obj or not obj.slug or not settings.FRONTEND_URL:
+            return "Save the page first."
+        return format_html('<a href="{}" target="_blank" rel="noopener">Open public page</a>', settings.FRONTEND_URL + ("/" if obj.slug == "home" else "/" + obj.slug))
+
+    @admin.display(description="Published API data")
+    def public_api_link(self, obj):
+        return format_html('<a href="/api/v1/pages/" target="_blank" rel="noopener">Inspect saved public content</a>')
+
     fieldsets = (
-        ("Page identity", {"fields": ("name", "slug", "is_published", "use_cms_layout")}),
+        ("Page identity", {"fields": ("name", "slug", "is_published", "use_cms_layout", "public_page_link", "public_api_link")}),
         ("Page heading and image", {"fields": ("hero_tag", "title", "description", "hero_image")}),
         ("Homepage hero design", {"fields": ("hero_style", "hero_alignment", "hero_height")}),
         ("Hero buttons", {"fields": ("primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url")}),

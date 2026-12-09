@@ -81,7 +81,7 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Public frontend origin for Django Admin's View Site link and the API CORS allowlist.
-FRONTEND_URL = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://ellfarm-agri-ventures.vercel.app" if not DEBUG else "").strip().rstrip("/")
 if FRONTEND_URL:
     try:
         frontend = urlsplit(FRONTEND_URL)
@@ -111,7 +111,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"anon": "30/hour", "user": "1000/day", "staff_login": "5/min", "token_refresh": "20/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "30/hour", "public_content": "600/min", "user": "1000/day", "staff_login": "5/min", "token_refresh": "20/min"},
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
 }
 SIMPLE_JWT = {"ACCESS_TOKEN_LIFETIME": timedelta(minutes=10), "REFRESH_TOKEN_LIFETIME": timedelta(hours=8)}
