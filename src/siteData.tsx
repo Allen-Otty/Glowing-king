@@ -7,19 +7,47 @@ export type CmsPageSection = {id:number;sectionType:'text'|'image_text'|'feature
 export type CmsPage = {slug:string;name:string;heroTag:string;title:string;description:string;heroImage?:string;heroStyle:'static'|'parallax'|'panorama'|'slideshow';heroAlignment:'left'|'center'|'right';heroHeight:'standard'|'compact'|'full';primaryButtonLabel:string;primaryButtonUrl:string;secondaryButtonLabel:string;secondaryButtonUrl:string;seoTitle:string;seoDescription:string;useCmsLayout:boolean;sections:CmsPageSection[]}
 export type CatalogueProduct = {id:number;name:string;category:string;pack:string;price:string;regularPrice?:string;salePrice?:string;sku?:string;availability:'in_stock'|'on_request'|'out_of_stock';whatsappProductUrl?:string;image?:string;featured?:boolean;fallback?:boolean}
 export type GalleryPhoto={id:number;title:string;category:string;url:string;alt:string}
-type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string;pages:Record<string,CmsPage>}
+export type FarmRecord={slug:string;name:string;type:string;description:string;topics:string[];image?:string}
+export type ArticleRecord={slug:string;title:string;category:string;summary:string;body:string;image?:string}
+export type EventRecord={id:number;slug:string;title:string;description:string;venue:string;startsAt:string;endsAt:string|null;registrationOpen:boolean}
+type ReadState='static'|'loading'|'ready'|'error'
+type SiteData={pagesState:ReadState;farms:FarmRecord[];farmsState:ReadState;articles:ArticleRecord[];articlesState:ReadState;events:EventRecord[];eventsState:ReadState;refresh:()=>void;gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string;pages:Record<string,CmsPage>}
 const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,availability:'on_request' as const,fallback:true}))
-const base=(()=>{try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
+const backendOrigin='https://glowing-king.onrender.com'
+const base=(()=>{if(import.meta.env.PROD)return new URL('/cms-api',window.location.origin).href;try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
+function pageUrl(next:string,resource:string){
+ const expected=new URL(base+'/'+resource+'/')
+ const candidate=new URL(next,expected)
+ if(candidate.username||candidate.password||candidate.hash)throw Error('Invalid CMS pagination')
+ if(candidate.origin===expected.origin&&candidate.pathname===expected.pathname)return candidate
+ if(import.meta.env.PROD&&candidate.origin===backendOrigin&&candidate.pathname==='/api/v1/'+resource+'/'){expected.search=candidate.search;return expected}
+ throw Error('Unexpected '+resource+' pagination')
+}
+async function readCollection(resource:string,signal:AbortSignal){
+ let next:string|null=base+'/'+resource+'/'
+ const rows:any[]=[]
+ const visited=new Set<string>()
+ while(next){
+  const candidate=pageUrl(next,resource)
+  if(visited.has(candidate.href)||visited.size>=50)throw Error('Invalid pagination loop')
+  visited.add(candidate.href)
+  const data=await getJson(candidate.href,signal,'no-store')
+  if(!Array.isArray(data.results))throw Error('Invalid '+resource+' response')
+  rows.push(...data.results)
+  next=typeof data.next==='string'&&data.next?data.next:null
+ }
+ return rows
+}
 const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)
-const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{}})
+const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{},pagesState:'static',farms:[],farmsState:'static',articles:[],articlesState:'static',events:[],eventsState:'static',refresh:()=>{}})
 async function getJson(url:string,signal:AbortSignal,cache:RequestCache='default'){
  const response=await fetch(url,{signal,cache,credentials:'omit',headers:{Accept:'application/json'}})
- if(!response.ok)throw Error('Website data unavailable')
+ if(!response.ok)throw Error('Website data unavailable (HTTP '+response.status+')')
  return response.json()
 }
 function safeUrl(value:unknown):string|undefined{
  if(typeof value!=='string'||!value.trim())return
- try {const u=new URL(value,base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
+ try {const u=new URL(value,import.meta.env.PROD?backendOrigin+'/':base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
 }
 export function SiteDataProvider({children}:{children:ReactNode}){
  const [gallery,setGallery]=useState<GalleryPhoto[]>([])
@@ -28,24 +56,34 @@ export function SiteDataProvider({children}:{children:ReactNode}){
  const [catalogue,setCatalogue]=useState<CatalogueProduct[]>(base?[]:staticCatalogue)
  const [catalogueState,setState]=useState<SiteData['catalogueState']>(base?'loading':'static')
  const [pages,setPages]=useState<Record<string,CmsPage>>({})
+ const [pagesState,setPagesState]=useState<ReadState>(base?'loading':'static')
+ const [farms,setFarms]=useState<FarmRecord[]>([])
+ const [farmsState,setFarmsState]=useState<ReadState>(base?'loading':'static')
+ const [articles,setArticles]=useState<ArticleRecord[]>([])
+ const [articlesState,setArticlesState]=useState<ReadState>(base?'loading':'static')
+ const [events,setEvents]=useState<EventRecord[]>([])
+ const [eventsState,setEventsState]=useState<ReadState>(base?'loading':'static')
+ const [revision,setRevision]=useState(0)
+ const refresh=()=>setRevision(n=>n+1)
+ useEffect(()=>{let last=Date.now();const onFocus=()=>{if(document.visibilityState==='visible'&&Date.now()-last>15000){last=Date.now();setRevision(n=>n+1)}};window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}},[])
  useEffect(()=>{
   if(!base)return
   const controller=new AbortController()
-  getJson(base+'/website-media/',controller.signal).then(raw=>{
+  getJson(base+'/website-media/',controller.signal,'no-store').then(raw=>{
    const result:Record<string,WebsitePhoto>={}
    for(const [slot,entry] of Object.entries(raw as Record<string,WebsitePhoto>)){
     const url=safeUrl(entry?.url);if(url&&typeof entry.alt==='string')result[slot]={url,alt:entry.alt}
    }
    setPhotos(result)
-  }).catch(()=>{})
+  }).catch(error=>{if(!controller.signal.aborted)console.warn('CMS media unavailable',error)})
   ;(async()=>{
    let next:string|null=base+'/gallery/'
    const rows:GalleryPhoto[]=[]
    let pages=0
    while(next){
-    const candidate=new URL(next,base+'/')
-    if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/gallery/').pathname||++pages>50)throw Error('Unexpected gallery pagination')
-    const data=await getJson(candidate.href,controller.signal)
+    const candidate=pageUrl(next,'gallery')
+    if(++pages>50)throw Error('Unexpected gallery pagination')
+    const data=await getJson(candidate.href,controller.signal,'no-store')
     if(!Array.isArray(data.results))throw Error('Invalid gallery')
     for(const p of data.results){const url=safeUrl(p.image);if(p.media_type==='image'&&url)rows.push({id:p.id,title:p.title,category:p.category.includes(':')?'Farm and services':p.category||'Gallery',url,alt:p.alt_text||p.title})}
     next=data.next
@@ -57,8 +95,8 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    const rows:Record<string,CmsPage>={}
    let pagesRead=0
    while(next){
-    const candidate=new URL(next,base+'/')
-    if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/pages/').pathname||++pagesRead>50)throw Error('Unexpected page pagination')
+    const candidate=pageUrl(next,'pages')
+    if(++pagesRead>50)throw Error('Unexpected pages pagination')
     const data=await getJson(candidate.href,controller.signal,'no-store')
     if(!Array.isArray(data.results))throw Error('Invalid page content')
     for(const p of data.results){
@@ -68,25 +106,28 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     }
     next=data.next
    }
-   setPages(rows)
-  })().catch(error=>{if(!controller.signal.aborted)console.warn('Ellfarm CMS pages could not be loaded',error)})
+   setPages(rows);setPagesState('ready')
+  })().catch(error=>{if(!controller.signal.aborted){setPagesState('error');console.warn('Ellfarm CMS pages could not be loaded',error)}})
   ;(async()=>{
    let next:string|null=base+'/products/'
    const rows:CatalogueProduct[]=[]
    let pages=0
    while(next){
-    const candidate=new URL(next,base+'/')
-    if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/products/').pathname||++pages>50)throw Error('Unexpected catalogue pagination')
-    const data=await getJson(candidate.href,controller.signal)
+    const candidate=pageUrl(next,'products')
+    if(++pages>50)throw Error('Unexpected products pagination')
+    const data=await getJson(candidate.href,controller.signal,'no-store')
     if(!Array.isArray(data.results))throw Error('Invalid catalogue')
     for(const p of data.results){rows.push({id:p.id,name:p.name,category:p.category.name,pack:p.pack_size||p.summary||'Availability on request',price:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:(p.price!==null&&p.price!==undefined?'KES '+p.price:(p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:(p.price_label||'Request price'))),regularPrice:p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:undefined,salePrice:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:undefined,sku:typeof p.sku==='string'?p.sku:undefined,availability:['in_stock','on_request','out_of_stock'].includes(p.availability)?p.availability:'on_request',whatsappProductUrl:normalizeWhatsAppShareUrl(p.whatsapp_product_url),image:safeUrl(p.image),featured:p.is_featured})}
     next=data.next
    }
    setCatalogue(rows);setState('ready')
   })().catch(()=>{if(!controller.signal.aborted)setState('error')})
+  readCollection('farms',controller.signal).then(rows=>{setFarms(rows.map(p=>({slug:p.slug,name:p.name,type:p.farm_type||'Farm enterprise',description:p.description||'',topics:Array.isArray(p.learning_topics)?p.learning_topics.filter((t:unknown)=>typeof t==='string'):[],image:safeUrl(p.image)})));setFarmsState('ready')}).catch(()=>{if(!controller.signal.aborted)setFarmsState('error')})
+  readCollection('articles',controller.signal).then(rows=>{setArticles(rows.map(p=>({slug:p.slug,title:p.title,category:p.category||'Agriculture',summary:p.excerpt||'',body:p.body||'',image:safeUrl(p.cover_image)})));setArticlesState('ready')}).catch(()=>{if(!controller.signal.aborted)setArticlesState('error')})
+  readCollection('events',controller.signal).then(rows=>{setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
   return ()=>controller.abort()
- },[])
- return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl,pages}}>{children}</Context.Provider>
+ },[revision])
+ return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl,pages,pagesState,farms,farmsState,articles,articlesState,events,eventsState,refresh}}>{children}</Context.Provider>
 }
 export const useSiteData=()=>useContext(Context)
 export const usePage=(slug:string)=>useContext(Context).pages[slug]
