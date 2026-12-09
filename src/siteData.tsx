@@ -3,8 +3,8 @@ import { products } from './data'
 import { normalizeWhatsAppShareUrl } from './whatsapp'
 
 type WebsitePhoto = {url:string;alt:string}
-export type CmsPageSection = {id:number;sectionType:'text'|'image_text'|'feature_list'|'callout'|'cta';eyebrow:string;heading:string;body:string;bullets:string;image?:string;imagePosition:'left'|'right';buttonLabel:string;buttonUrl:string;background:'white'|'light'|'dark';sortOrder:number}
-export type CmsPage = {slug:string;name:string;heroTag:string;title:string;description:string;heroImage?:string;primaryButtonLabel:string;primaryButtonUrl:string;secondaryButtonLabel:string;secondaryButtonUrl:string;seoTitle:string;seoDescription:string;useCmsLayout:boolean;sections:CmsPageSection[]}
+export type CmsPageSection = {id:number;sectionType:'text'|'image_text'|'feature_list'|'callout'|'cta'|'cards'|'accordion'|'centered';eyebrow:string;heading:string;body:string;bullets:string;image?:string;imagePosition:'left'|'right';buttonLabel:string;buttonUrl:string;background:'white'|'light'|'dark';sortOrder:number}
+export type CmsPage = {slug:string;name:string;heroTag:string;title:string;description:string;heroImage?:string;heroStyle:'static'|'parallax'|'panorama'|'slideshow';heroAlignment:'left'|'center'|'right';heroHeight:'standard'|'compact'|'full';primaryButtonLabel:string;primaryButtonUrl:string;secondaryButtonLabel:string;secondaryButtonUrl:string;seoTitle:string;seoDescription:string;useCmsLayout:boolean;sections:CmsPageSection[]}
 export type CatalogueProduct = {id:number;name:string;category:string;pack:string;price:string;regularPrice?:string;salePrice?:string;sku?:string;availability:'in_stock'|'on_request'|'out_of_stock';whatsappProductUrl?:string;image?:string;featured?:boolean;fallback?:boolean}
 export type GalleryPhoto={id:number;title:string;category:string;url:string;alt:string}
 type SiteData={gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string;pages:Record<string,CmsPage>}
@@ -64,7 +64,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     for(const p of data.results){
      if(typeof p.slug!=='string'||!p.slug)continue
      const sections=Array.isArray(p.sections)?p.sections.map((s:any)=>({id:s.id,sectionType:s.section_type,eyebrow:s.eyebrow||'',heading:s.heading||'',body:s.body||'',bullets:s.bullets||'',image:safeUrl(s.image),imagePosition:s.image_position==='right'?'right':'left',buttonLabel:s.button_label||'',buttonUrl:typeof s.button_url==='string'?s.button_url:'',background:['white','light','dark'].includes(s.background)?s.background:'white',sortOrder:Number(s.sort_order)||0})): []
-     rows[p.slug]={slug:p.slug,name:p.name||p.slug,heroTag:p.hero_tag||'',title:p.title||'',description:p.description||'',heroImage:safeUrl(p.hero_image),primaryButtonLabel:p.primary_button_label||'',primaryButtonUrl:p.primary_button_url||'',secondaryButtonLabel:p.secondary_button_label||'',secondaryButtonUrl:p.secondary_button_url||'',seoTitle:p.seo_title||'',seoDescription:p.seo_description||'',useCmsLayout:!!p.use_cms_layout,sections}
+     rows[p.slug]={slug:p.slug,name:p.name||p.slug,heroTag:p.hero_tag||'',title:p.title||'',description:p.description||'',heroImage:safeUrl(p.hero_image),heroStyle:['static','parallax','panorama','slideshow'].includes(p.hero_style)?p.hero_style:'static',heroAlignment:['left','center','right'].includes(p.hero_alignment)?p.hero_alignment:'left',heroHeight:['standard','compact','full'].includes(p.hero_height)?p.hero_height:'standard',primaryButtonLabel:p.primary_button_label||'',primaryButtonUrl:p.primary_button_url||'',secondaryButtonLabel:p.secondary_button_label||'',secondaryButtonUrl:p.secondary_button_url||'',seoTitle:p.seo_title||'',seoDescription:p.seo_description||'',useCmsLayout:!!p.use_cms_layout,sections}
     }
     next=data.next
    }
