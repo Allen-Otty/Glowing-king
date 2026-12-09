@@ -120,6 +120,7 @@ class SitePageAdmin(admin.ModelAdmin):
     fieldsets = (
         ("Page identity", {"fields": ("name", "slug", "is_published", "use_cms_layout")}),
         ("Page heading and image", {"fields": ("hero_tag", "title", "description", "hero_image")}),
+        ("Homepage hero design", {"fields": ("hero_style", "hero_alignment", "hero_height")}),
         ("Hero buttons", {"fields": ("primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url")}),
         ("Search engine preview", {"fields": ("seo_title", "seo_description")}),
         ("Record timestamps", {"fields": ("created_at", "updated_at")}),

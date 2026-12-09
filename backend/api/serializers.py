@@ -127,7 +127,7 @@ class SitePageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SitePage
-        fields = ["slug", "name", "hero_tag", "title", "description", "hero_image", "primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url", "seo_title", "seo_description", "use_cms_layout", "sections"]
+        fields = ["slug", "name", "hero_tag", "title", "description", "hero_image", "hero_style", "hero_alignment", "hero_height", "primary_button_label", "primary_button_url", "secondary_button_label", "secondary_button_url", "seo_title", "seo_description", "use_cms_layout", "sections"]
 
     def get_sections(self, obj):
         sections = obj.sections.filter(is_published=True).order_by("sort_order", "pk")
