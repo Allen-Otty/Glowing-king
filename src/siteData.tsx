@@ -12,8 +12,8 @@ const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,ca
 const base=(()=>{try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
 const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)
 const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{}})
-async function getJson(url:string,signal:AbortSignal){
- const response=await fetch(url,{signal,credentials:'omit',headers:{Accept:'application/json'}})
+async function getJson(url:string,signal:AbortSignal,cache:RequestCache='default'){
+ const response=await fetch(url,{signal,cache,credentials:'omit',headers:{Accept:'application/json'}})
  if(!response.ok)throw Error('Website data unavailable')
  return response.json()
 }
@@ -59,7 +59,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    while(next){
     const candidate=new URL(next,base+'/')
     if(candidate.origin!==new URL(base).origin||candidate.pathname!==new URL(base+'/pages/').pathname||++pagesRead>50)throw Error('Unexpected page pagination')
-    const data=await getJson(candidate.href,controller.signal)
+    const data=await getJson(candidate.href,controller.signal,'no-store')
     if(!Array.isArray(data.results))throw Error('Invalid page content')
     for(const p of data.results){
      if(typeof p.slug!=='string'||!p.slug)continue
@@ -69,7 +69,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     next=data.next
    }
    setPages(rows)
-  })().catch(()=>{})
+  })().catch(error=>{if(!controller.signal.aborted)console.warn('Ellfarm CMS pages could not be loaded',error)})
   ;(async()=>{
    let next:string|null=base+'/products/'
    const rows:CatalogueProduct[]=[]
