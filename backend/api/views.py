@@ -1,5 +1,7 @@
 from rest_framework import mixins, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.throttling import AnonRateThrottle
+from django.utils.cache import add_never_cache_headers
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from .media import SLOTS
 from rest_framework.permissions import AllowAny, IsAdminUser
@@ -7,8 +9,18 @@ from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, 
 from .serializers import ArticleSerializer, CategorySerializer, EnquirySerializer, EventRegistrationSerializer, EventSerializer, FarmSerializer, FarmVisitSerializer, GalleryItemSerializer, OrderCreateSerializer, ProductSerializer, SitePageSerializer
 
 
+class PublicContentThrottle(AnonRateThrottle):
+    scope = 'public_content'
+
+
 class PublicReadOnlyViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
+    throttle_classes = [PublicContentThrottle]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        add_never_cache_headers(response)
+        return response
 
 
 class CategoryViewSet(PublicReadOnlyViewSet):
@@ -66,6 +78,7 @@ class EventRegistrationViewSet(PublicCreateViewSet):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+@throttle_classes([PublicContentThrottle])
 def website_media(request):
     """Only published, selected website photographs. Do not expose draft records."""
     photos = GalleryItem.objects.filter(is_published=True, media_type=GalleryItem.MediaType.IMAGE,
@@ -77,7 +90,9 @@ def website_media(request):
                                      "alt": item.alt_text or item.title}
         if len(result) == len(SLOTS):
             break
-    return Response(result)
+    response = Response(result)
+    add_never_cache_headers(response)
+    return response
 
 
 
