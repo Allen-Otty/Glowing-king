@@ -240,6 +240,9 @@ class SitePage(TimeStampedModel):
     title = models.CharField(max_length=240, blank=True)
     description = models.TextField(blank=True)
     hero_image = models.ImageField(upload_to="pages/", blank=True)
+    hero_style = models.CharField(max_length=12, choices=[("static", "Static photograph"), ("parallax", "Parallax scroll"), ("panorama", "Horizontal panorama"), ("slideshow", "Image slideshow")], default="static", help_text="Homepage hero effect. Add slideshow photos in Gallery items using Homepage slide slots.")
+    hero_alignment = models.CharField(max_length=8, choices=[("left", "Left"), ("center", "Centered"), ("right", "Right")], default="left", help_text="Homepage hero text alignment.")
+    hero_height = models.CharField(max_length=8, choices=[("standard", "Standard"), ("compact", "Compact"), ("full", "Full viewport")], default="standard", help_text="Homepage hero height.")
     primary_button_label = models.CharField(max_length=80, blank=True)
     primary_button_url = models.CharField(max_length=500, blank=True)
     secondary_button_label = models.CharField(max_length=80, blank=True)
@@ -263,6 +266,9 @@ class PageSection(TimeStampedModel):
         FEATURE_LIST = "feature_list", "Feature list"
         CALLOUT = "callout", "Callout"
         CTA = "cta", "Call to action"
+        CARDS = "cards", "Card grid"
+        ACCORDION = "accordion", "Expandable information"
+        CENTERED = "centered", "Centered editorial section"
 
     class Background(models.TextChoices):
         WHITE = "white", "White"
@@ -278,7 +284,7 @@ class PageSection(TimeStampedModel):
     eyebrow = models.CharField(max_length=120, blank=True)
     heading = models.CharField(max_length=240, blank=True)
     body = models.TextField(blank=True, help_text="Plain text. Separate paragraphs with a blank line.")
-    bullets = models.TextField(blank=True, help_text="Optional list: enter one item per line.")
+    bullets = models.TextField(blank=True, help_text="Optional list: enter one item per line. For cards and accordion, use Title | Description.")
     image = models.ImageField(upload_to="page-sections/", blank=True)
     image_position = models.CharField(max_length=8, choices=ImagePosition.choices, default=ImagePosition.LEFT)
     button_label = models.CharField(max_length=80, blank=True)
