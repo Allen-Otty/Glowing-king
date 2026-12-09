@@ -302,3 +302,35 @@ class CmsDesignTests(APITestCase):
         self.assertTrue(home.sections.filter(bullets__contains="NYOTA").exists())
         for slug in ("shop", "contact", "events", "gallery", "knowledge"):
             self.assertFalse(SitePage.objects.get(slug=slug).use_cms_layout)
+
+
+class CmsPublishingAuditTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_repeated_public_reads_do_not_exhaust_submission_throttle(self):
+        for _ in range(40):
+            response = self.client.get("/api/v1/pages/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+        response = self.client.post("/api/v1/enquiries/", {"name":"Test", "phone":"0700000000", "service":"Farm visit"}, format="json")
+        self.assertEqual(response.status_code, 201)
+
+    def test_page_changes_visible_on_next_api_request(self):
+        home = SitePage.objects.get(slug="home")
+        self.client.get("/api/v1/pages/")
+        home.title = "Updated from CMS"
+        home.save()
+        section = PageSection.objects.create(page=home, heading="New published section", is_published=True)
+        data = self.client.get("/api/v1/pages/").data["results"]
+        item = next(p for p in data if p["slug"] == "home")
+        self.assertEqual(item["title"], "Updated from CMS")
+        self.assertIn("updated_at", item)
+        self.assertIn(section.pk, [s["id"] for s in item["sections"]])
+        section.is_published = False
+        section.save()
+        data = self.client.get("/api/v1/pages/").data["results"]
+        self.assertNotIn(section.pk, [s["id"] for p in data if p["slug"] == "home" for s in p["sections"]])
