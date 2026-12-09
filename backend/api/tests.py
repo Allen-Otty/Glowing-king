@@ -255,9 +255,9 @@ class CmsDesignTests(APITestCase):
 
     def test_design_choices_round_trip_and_defaults(self):
         home = SitePage.objects.get(slug="home")
-        self.assertEqual(home.hero_style, "static")
+        self.assertEqual(home.hero_style, "panorama")
         self.assertEqual(home.hero_alignment, "left")
-        self.assertEqual(home.hero_height, "standard")
+        self.assertEqual(home.hero_height, "full")
         home.hero_style = "slideshow"
         home.hero_alignment = "center"
         home.hero_height = "full"
@@ -279,3 +279,26 @@ class CmsDesignTests(APITestCase):
         self.assertEqual(result.status_code, 200)
         self.assertIn("home:hero-slide-2", result.data)
         self.assertNotIn("home:hero-slide-3", result.data)
+
+    def test_editorial_update_preserves_media_and_unrelated_sections(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+        from django.apps import apps
+        from django.db import connection
+        publish = import_module("api.migrations.0005_publish_ellfarm_content").publish_content
+        home = SitePage.objects.get(slug="home")
+        home.hero_image = "pages/owner-photo.webp"
+        home.save()
+        custom = PageSection.objects.create(page=home, sort_order=99, heading="Owner custom section")
+        before = PageSection.objects.count()
+        publish(apps, SimpleNamespace(connection=connection))
+        home.refresh_from_db()
+        self.assertEqual(home.hero_image.name, "pages/owner-photo.webp")
+        self.assertEqual(home.hero_style, "panorama")
+        self.assertTrue(home.use_cms_layout)
+        self.assertTrue(PageSection.objects.filter(pk=custom.pk).exists())
+        self.assertEqual(PageSection.objects.count(), before)
+        self.assertTrue(home.sections.filter(bullets__contains="Ematete").exists())
+        self.assertTrue(home.sections.filter(bullets__contains="NYOTA").exists())
+        for slug in ("shop", "contact", "events", "gallery", "knowledge"):
+            self.assertFalse(SitePage.objects.get(slug=slug).use_cms_layout)
