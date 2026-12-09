@@ -1,4 +1,8 @@
-from django.contrib import admin
+import logging
+from django.contrib import admin, messages
+from django.http import HttpResponseRedirect
+from cloudinary.exceptions import Error as CloudinaryError
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.utils.html import format_html
 from .media import ProductForm, FarmForm, ArticleForm, MediaForm, SitePageForm, PageSectionForm
@@ -9,13 +13,29 @@ admin.site.index_title = 'Farm and business management'
 admin.site.site_url = settings.FRONTEND_URL + '/' if settings.FRONTEND_URL else '/'
 from .models import Article, Category, Enquiry, Event, EventRegistration, Farm, FarmVisitRequest, GalleryItem, Order, OrderItem, Product, SitePage, PageSection
 
+logger = logging.getLogger(__name__)
+
+class MediaSaveAdminMixin:
+    """Report failed remote media saves after Django rolls back its admin transaction."""
+    def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except (CloudinaryError, BotoCoreError, ClientError, OSError) as exc:
+            if request.method != 'POST' or not request.FILES:
+                raise
+            # Never expose storage credentials or remote error payloads in admin messages.
+            logger.error('CMS image save failed: model=%s error_type=%s', self.model._meta.label, type(exc).__name__)
+            self.message_user(request, 'The image could not be saved to media storage. Your changes were not saved. Try saving text without the new image, or contact the administrator to check media storage.', level=messages.ERROR)
+            return HttpResponseRedirect(request.path)
+
+
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "created_at")
     prepopulated_fields = {"slug": ("name",)}
 
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = ProductForm
     list_display = ("name", "sku", "category", "price", "regular_price", "sale_price", "availability", "status", "is_featured")
     list_editable = ("availability", "status", "is_featured")
@@ -32,7 +52,7 @@ class ProductAdmin(admin.ModelAdmin):
     )
 
 @admin.register(Farm)
-class FarmAdmin(admin.ModelAdmin):
+class FarmAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = FarmForm
     list_display = ("name", "farm_type", "county", "status")
     list_filter = ("status", "farm_type", "county")
@@ -40,7 +60,7 @@ class FarmAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("name",)}
 
 @admin.register(Article)
-class ArticleAdmin(admin.ModelAdmin):
+class ArticleAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = ArticleForm
     list_display = ("title", "category", "status", "published_at")
     list_filter = ("status", "category")
@@ -48,7 +68,7 @@ class ArticleAdmin(admin.ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
 
 @admin.register(GalleryItem)
-class GalleryItemAdmin(admin.ModelAdmin):
+class GalleryItemAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = MediaForm
     list_display = ("thumbnail", "title", "category", "media_type", "is_published")
     search_fields = ("title", "category", "alt_text")
@@ -109,7 +129,7 @@ class PageSectionInline(admin.StackedInline):
 
 
 @admin.register(SitePage)
-class SitePageAdmin(admin.ModelAdmin):
+class SitePageAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = SitePageForm
     list_display = ("name", "slug", "is_published", "use_cms_layout", "updated_at")
     list_filter = ("is_published", "use_cms_layout")
@@ -126,7 +146,7 @@ class SitePageAdmin(admin.ModelAdmin):
 
     @admin.display(description="Published API data")
     def public_api_link(self, obj):
-        return format_html('<a href="/api/v1/pages/" target="_blank" rel="noopener">Inspect saved public content</a>')
+        return format_html('<a href="{}" target="_blank" rel="noopener">Inspect saved public content</a>', '/api/v1/pages/')
 
     fieldsets = (
         ("Page identity", {"fields": ("name", "slug", "is_published", "use_cms_layout", "public_page_link", "public_api_link")}),
@@ -139,7 +159,7 @@ class SitePageAdmin(admin.ModelAdmin):
 
 
 @admin.register(PageSection)
-class PageSectionAdmin(admin.ModelAdmin):
+class PageSectionAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     form = PageSectionForm
     list_display = ("heading", "page", "section_type", "sort_order", "is_published")
     list_filter = ("page", "section_type", "background", "is_published")

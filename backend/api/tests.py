@@ -334,3 +334,85 @@ class CmsPublishingAuditTests(APITestCase):
         section.save()
         data = self.client.get("/api/v1/pages/").data["results"]
         self.assertNotIn(section.pk, [s["id"] for p in data if p["slug"] == "home" for s in p["sections"]])
+
+
+@override_settings(SECURE_SSL_REDIRECT=False, FRONTEND_URL="https://ellfarm-agri-ventures.vercel.app")
+class CmsAdminSaveTests(APITestCase):
+    def setUp(self):
+        from tempfile import TemporaryDirectory
+        self.media_dir = TemporaryDirectory()
+        self.addCleanup(self.media_dir.cleanup)
+        storage = override_settings(MEDIA_ROOT=self.media_dir.name, STORAGES={
+            "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+            "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        })
+        storage.enable()
+        self.addCleanup(storage.disable)
+        cache.clear()
+        self.addCleanup(cache.clear)
+        user = get_user_model().objects.create_superuser(username="cms-owner", email="owner@example.com", password="test-only-password")
+        self.client.force_login(user)
+        self.page = SitePage.objects.get(slug="about")
+        self.url = f"/django-admin/api/sitepage/{self.page.pk}/change/"
+
+    def payload(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        data = {}
+        form = response.context["adminform"].form
+        for name, field in form.fields.items():
+            if name == "hero_image":
+                continue
+            value = form[name].value()
+            if value is not None and value is not False:
+                data[name] = "on" if value is True else value
+        for inline in response.context["inline_admin_formsets"]:
+            formset = inline.formset
+            for field in formset.management_form:
+                data[field.html_name] = field.value()
+            for form in formset.initial_forms:
+                for field in form:
+                    value = field.value()
+                    if field.name != "image" and value is not None and value is not False:
+                        data[field.html_name] = "on" if value is True else value
+        data["title"] = "About Ellfarm — saved through admin"
+        data["_continue"] = "Save and continue editing"
+        return data
+
+    def photo(self):
+        buffer = BytesIO()
+        Image.new("RGB", (64, 64), "green").save(buffer, "PNG")
+        return SimpleUploadedFile("farm.png", buffer.getvalue(), content_type="image/png")
+
+    def test_real_admin_save_updates_public_api(self):
+        data = self.payload()
+        response = self.client.post(self.url, data, format="multipart")
+        self.assertEqual(response.status_code, 302)
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.title, data["title"])
+        result = self.client.get("/api/v1/pages/")
+        self.assertEqual(result.status_code, 200)
+        published = next(row for row in result.data["results"] if row["slug"] == "about")
+        self.assertEqual(published["title"], data["title"])
+
+    def test_real_admin_save_with_image(self):
+        data = self.payload()
+        data["hero_image"] = self.photo()
+        response = self.client.post(self.url, data, format="multipart")
+        self.assertEqual(response.status_code, 302)
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.title, data["title"])
+        self.assertTrue(self.page.hero_image.name.endswith(".webp"))
+        self.assertTrue(self.page.hero_image.storage.exists(self.page.hero_image.name))
+
+    def test_remote_storage_failure_preserves_existing_page(self):
+        from unittest.mock import patch
+        original = self.page.title
+        data = self.payload()
+        data["hero_image"] = self.photo()
+        with patch.object(SitePage._meta.get_field("hero_image").storage, "save", side_effect=OSError("storage unavailable")):
+            response = self.client.post(self.url, data, format="multipart", follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "The image could not be saved to media storage.")
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.title, original)
