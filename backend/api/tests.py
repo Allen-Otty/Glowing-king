@@ -244,3 +244,38 @@ class PublicSiteNavigationTests(APITestCase):
         response = self.client.get("/?next=https://other.example")
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], "https://elfarm.example/")
+
+
+class CmsDesignTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_design_choices_round_trip_and_defaults(self):
+        home = SitePage.objects.get(slug="home")
+        self.assertEqual(home.hero_style, "static")
+        self.assertEqual(home.hero_alignment, "left")
+        self.assertEqual(home.hero_height, "standard")
+        home.hero_style = "slideshow"
+        home.hero_alignment = "center"
+        home.hero_height = "full"
+        home.full_clean()
+        home.save()
+        PageSection.objects.create(page=home, section_type="cards", heading="Partners", bullets="Example | Description")
+        PageSection.objects.create(page=home, section_type="accordion", heading="Questions", is_published=False)
+        result = self.client.get("/api/v1/pages/")
+        self.assertEqual(result.status_code, 200)
+        payload = next(p for p in result.data["results"] if p["slug"] == "home")
+        self.assertEqual((payload["hero_style"], payload["hero_alignment"], payload["hero_height"]), ("slideshow", "center", "full"))
+        self.assertIn("cards", [s["section_type"] for s in payload["sections"]])
+        self.assertNotIn("Questions", [s["heading"] for s in payload["sections"]])
+
+    def test_slideshow_slots_do_not_expose_drafts(self):
+        GalleryItem.objects.create(title="Slide 2", category="home:hero-slide-2", image="gallery/slide2.webp", is_published=True)
+        GalleryItem.objects.create(title="Slide 3 draft", category="home:hero-slide-3", image="gallery/slide3.webp", is_published=False)
+        result = self.client.get("/api/v1/website-media/")
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("home:hero-slide-2", result.data)
+        self.assertNotIn("home:hero-slide-3", result.data)
