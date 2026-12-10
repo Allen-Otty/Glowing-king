@@ -36,6 +36,12 @@ def studio(request):
         raise PermissionDenied
     record = WebsiteSettings.objects.filter(pk=1).first()
     form = DesignForm(request.POST if request.method == "POST" else None, initial=design_values(record))
+    if request.method == "POST" and request.POST.get("action") == "reset":
+        with transaction.atomic():
+            record, _ = WebsiteSettings.objects.select_for_update().get_or_create(pk=1)
+            record.design_tokens = {}
+            record.save(update_fields=["design_tokens", "updated_at"])
+        return redirect("ellfarm_studio")
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             record, _ = WebsiteSettings.objects.select_for_update().get_or_create(pk=1)
