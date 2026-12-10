@@ -105,7 +105,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    for(const [slot,entry] of Object.entries(raw as Record<string,WebsitePhoto>)){
     const url=safeUrl(entry?.url);if(url&&typeof entry.alt==='string')result[slot]={url,alt:entry.alt}
    }
-   setPhotos(result)
+   if(!controller.signal.aborted)setPhotos(result)
   }).catch(error=>{if(!controller.signal.aborted)console.warn('CMS media unavailable',error)})
   if(needed.includes('gallery'))void (async()=>{
    let next:string|null=base+'/gallery/'
@@ -119,7 +119,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     for(const p of data.results){const url=safeUrl(p.image);if(p.media_type==='image'&&url)rows.push({id:p.id,title:p.title,category:p.category.includes(':')?'Farm and services':p.category||'Gallery',url,alt:p.alt_text||p.title})}
     next=data.next
    }
-   setGallery(rows);setGalleryState('ready')
+   if(!controller.signal.aborted){setGallery(rows);setGalleryState('ready')}
   })().catch(()=>{if(!controller.signal.aborted)setGalleryState('error')})
   ;(async()=>{
    let next:string|null=base+'/pages/'
@@ -137,7 +137,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     }
     next=data.next
    }
-   setPages(rows);setPagesState('ready')
+   if(!controller.signal.aborted){setPages(rows);setPagesState('ready')}
   })().catch(error=>{if(!controller.signal.aborted){setPagesState('error');console.warn('Ellfarm CMS pages could not be loaded',error)}})
   if(needed.includes('products'))void (async()=>{
    let next:string|null=base+'/products/'
@@ -151,11 +151,11 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     for(const p of data.results){rows.push({id:p.id,name:p.name,category:p.category.name,pack:p.pack_size||p.summary||'Availability on request',price:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:(p.price!==null&&p.price!==undefined?'KES '+p.price:(p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:(p.price_label||'Request price'))),regularPrice:p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:undefined,salePrice:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:undefined,sku:typeof p.sku==='string'?p.sku:undefined,availability:['in_stock','on_request','out_of_stock'].includes(p.availability)?p.availability:'on_request',whatsappProductUrl:normalizeWhatsAppShareUrl(p.whatsapp_product_url),image:safeUrl(p.image),featured:p.is_featured})}
     next=data.next
    }
-   setCatalogue(rows);setState('ready')
+   if(!controller.signal.aborted){setCatalogue(rows);setState('ready')}
   })().catch(()=>{if(!controller.signal.aborted)setState('error')})
-  if(needed.includes('farms'))readCollection('farms',controller.signal).then(rows=>{setFarms(rows.map(p=>({slug:p.slug,name:p.name,type:p.farm_type||'Farm enterprise',description:p.description||'',topics:Array.isArray(p.learning_topics)?p.learning_topics.filter((t:unknown)=>typeof t==='string'):[],image:safeUrl(p.image)})));setFarmsState('ready')}).catch(()=>{if(!controller.signal.aborted)setFarmsState('error')})
-  if(needed.includes('articles'))readCollection('articles',controller.signal).then(rows=>{setArticles(rows.map(p=>({slug:p.slug,title:p.title,category:p.category||'Agriculture',summary:p.excerpt||'',body:p.body||'',image:safeUrl(p.cover_image)})));setArticlesState('ready')}).catch(()=>{if(!controller.signal.aborted)setArticlesState('error')})
-  if(needed.includes('events'))readCollection('events',controller.signal).then(rows=>{setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
+  if(needed.includes('farms'))readCollection('farms',controller.signal).then(rows=>{if(controller.signal.aborted)return;setFarms(rows.map(p=>({slug:p.slug,name:p.name,type:p.farm_type||'Farm enterprise',description:p.description||'',topics:Array.isArray(p.learning_topics)?p.learning_topics.filter((t:unknown)=>typeof t==='string'):[],image:safeUrl(p.image)})));setFarmsState('ready')}).catch(()=>{if(!controller.signal.aborted)setFarmsState('error')})
+  if(needed.includes('articles'))readCollection('articles',controller.signal).then(rows=>{if(controller.signal.aborted)return;setArticles(rows.map(p=>({slug:p.slug,title:p.title,category:p.category||'Agriculture',summary:p.excerpt||'',body:p.body||'',image:safeUrl(p.cover_image)})));setArticlesState('ready')}).catch(()=>{if(!controller.signal.aborted)setArticlesState('error')})
+  if(needed.includes('events'))readCollection('events',controller.signal).then(rows=>{if(controller.signal.aborted)return;setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
   return ()=>controller.abort()
  },[revision,route])
  return <Context.Provider value={{settings,settingsState,photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl:activeCatalogueUrl,pages,pagesState,farms,farmsState,articles,articlesState,events,eventsState,refresh}}>{children}</Context.Provider>
