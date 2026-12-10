@@ -45,3 +45,15 @@ export function normalizeWhatsAppShareUrl(value: string | undefined): string | u
     return undefined
   }
 }
+
+export const DEFAULT_WHATSAPP_CATALOGUE_URL = 'https://wa.me/c/' + ELFARM_WHATSAPP_NUMBER
+export function businessChatUrl(message?: string): string {
+  return 'https://wa.me/' + ELFARM_WHATSAPP_NUMBER + (message ? '?text=' + encodeURIComponent(message) : '')
+}
+/** Convert legacy CMS and public navigation paths to their business destinations. */
+export function businessDestination(path: string, catalogueUrl?: string): string | undefined {
+  const target = path.replace(/\/$/, '')
+  if (target === '/contact') return businessChatUrl('Hello Ellfarm Agri-Ventures, I would like to make an enquiry.')
+  if (target === '/shop') return normalizeWhatsAppShareUrl(catalogueUrl) || DEFAULT_WHATSAPP_CATALOGUE_URL
+  return undefined
+}

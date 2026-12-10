@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { products } from './data'
-import { normalizeWhatsAppShareUrl } from './whatsapp'
+import { normalizeWhatsAppShareUrl, DEFAULT_WHATSAPP_CATALOGUE_URL } from './whatsapp'
 
 type WebsitePhoto = {url:string;alt:string}
 export type CmsPageSection = {id:number;sectionType:'text'|'image_text'|'feature_list'|'callout'|'cta'|'cards'|'accordion'|'centered';eyebrow:string;heading:string;body:string;bullets:string;image?:string;imagePosition:'left'|'right';buttonLabel:string;buttonUrl:string;background:'white'|'light'|'dark';sortOrder:number}
@@ -38,7 +38,7 @@ async function readCollection(resource:string,signal:AbortSignal){
  }
  return rows
 }
-const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)
+const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)||DEFAULT_WHATSAPP_CATALOGUE_URL
 const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{},pagesState:'static',farms:[],farmsState:'static',articles:[],articlesState:'static',events:[],eventsState:'static',refresh:()=>{}})
 async function getJson(url:string,signal:AbortSignal,cache:RequestCache='default'){
  const response=await fetch(url,{signal,cache,credentials:'omit',headers:{Accept:'application/json'}})
