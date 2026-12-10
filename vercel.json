@@ -34,12 +34,12 @@
       "destination": "https://glowing-king.onrender.com/api/v1/events/"
     },
     {
-      "source": "/:page(home|about|services|farms|livestock|horticulture|animal-feeds|feed-production|farm-management|veterinary-support|extension|gallery|events|knowledge|shop|contact|admin)",
-      "destination": "/index.html"
+      "source": "/:page(home|shop|contact|admin)",
+      "destination": "/"
     },
     {
       "source": "/:page(farms|knowledge|shop)/:slug",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [
@@ -78,6 +78,34 @@
           "value": "application/xml; charset=utf-8"
         }
       ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/contact",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/shop/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     }
-  ]
+  ],
+  "cleanUrls": true
 }
