@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/cms-api/website-settings/",
+      "destination": "https://glowing-king.onrender.com/api/v1/website-settings/"
+    },
+    {
       "source": "/cms-api/pages/",
       "destination": "https://glowing-king.onrender.com/api/v1/pages/"
     },
