@@ -20,11 +20,11 @@ export function renderMetadata(template,path,page={},settings={},detail={}){
 }
 const backend='https://glowing-king.onrender.com/api/v1/'
 export async function collection(resource,fetcher=fetch){
- const result=[];let next=new URL(resource+'/',backend);const visited=new Set()
+ const deadline=Date.now()+12000;const result=[];let next=new URL(resource+'/',backend);const visited=new Set()
  while(next){
   if(next.origin!==new URL(backend).origin||next.pathname!==new URL(resource+'/',backend).pathname||next.username||next.password||visited.has(next.href)||visited.size>=20)throw Error('Invalid public collection pagination')
   visited.add(next.href)
-  const response=await fetcher(next,{signal:AbortSignal.timeout(8000),redirect:'error',headers:{Accept:'application/json'}})
+  const response=await fetcher(next,{signal:AbortSignal.timeout(Math.max(1,Math.min(8000,deadline-Date.now()))),redirect:'error',headers:{Accept:'application/json'}})
   if(!response.ok)throw Error('CMS '+resource+' unavailable')
   const data=await response.json()
   if(!Array.isArray(data.results))throw Error('Invalid CMS collection')
@@ -51,4 +51,4 @@ export async function generate({directory='dist',fetcher=fetch,online=true}={}){
  await writeFile(join(directory,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+unique.map(path=>'  <url><loc>'+escapeHtml(origin+path)+'</loc></url>').join('\n')+'\n</urlset>\n')
  console.log('Generated '+unique.length+' public metadata snapshots')
 }
-if(process.argv[1]&&import.meta.url===new URL('file://'+process.argv[1]).href)await generate({online:process.env.ELLFARM_SEO_OFFLINE!=='1'})
+if(process.argv[1]&&import.meta.url===new URL('file://'+process.argv[1]).href)await generate({online:process.env.VERCEL==='1'&&process.env.ELLFARM_SEO_OFFLINE!=='1'})
