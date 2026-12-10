@@ -249,6 +249,7 @@ class SitePage(TimeStampedModel):
     secondary_button_url = models.CharField(max_length=500, blank=True)
     seo_title = models.CharField(max_length=70, blank=True)
     seo_description = models.CharField(max_length=160, blank=True)
+    builder_draft = models.JSONField(default=dict, blank=True, editable=False)
     use_cms_layout = models.BooleanField(default=False, help_text="When enabled and at least one section is published, the CMS sections replace the page's built-in body layout.")
     is_published = models.BooleanField(default=True)
 
@@ -290,6 +291,7 @@ class PageSection(TimeStampedModel):
     button_label = models.CharField(max_length=80, blank=True)
     button_url = models.CharField(max_length=500, blank=True, help_text="Use a site path such as /contact or a full HTTPS URL.")
     background = models.CharField(max_length=8, choices=Background.choices, default=Background.WHITE)
+    appearance = models.JSONField(default=dict, blank=True, editable=False)
     sort_order = models.PositiveSmallIntegerField(default=0)
     is_published = models.BooleanField(default=True)
 
