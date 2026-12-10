@@ -1,0 +1,130 @@
+import hashlib
+import json
+from urllib.parse import urlsplit
+from django.contrib import admin
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.views.decorators.http import require_http_methods
+from .models import SitePage, PageSection, GalleryItem
+
+FIELDS = ("section_type", "eyebrow", "heading", "body", "bullets", "image_position", "button_label", "button_url", "background")
+LIMITS = {"eyebrow":120,"heading":240,"body":20000,"bullets":12000,"button_label":80,"button_url":500}
+STYLES = {"font":["inherit","Georgia","Arial","Verdana","DM Sans","Playfair Display"],"size":[0,24,32,40,48,56],"align":["inherit","left","center","right"],"spacing":[0,24,48,72,96],"radius":[0,8,16,24],"columns":[0,2,3,4]}
+def appearance(raw):
+    if not isinstance(raw,dict):
+        return {}
+    return {k:v for k,v in raw.items() if k in STYLES and any(type(v) is type(x) and v==x for x in STYLES[k])}
+def snapshot(page):
+    return [{"id":s.pk, **{k:getattr(s,k) for k in FIELDS}, "image":s.image.name or "", "appearance":appearance(s.appearance), "is_published":s.is_published} for s in page.sections.all()]
+def revision(rows):
+    return hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
+def validate_rows(rows, originals, media):
+    if not isinstance(rows,list) or len(rows)>100:
+        raise ValidationError("Use at most 100 sections.")
+    result=[]; seen=set()
+    for row in rows:
+        if not isinstance(row,dict):
+            raise ValidationError("Invalid section.")
+        pk=row.get("id")
+        if pk is not None:
+            if type(pk) is not int or pk not in originals or pk in seen:
+                raise ValidationError("Invalid or duplicate section ID.")
+            seen.add(pk)
+        clean={"id":pk}
+        for key in FIELDS:
+            value=row.get(key,"")
+            if not isinstance(value,str) or len(value)>LIMITS.get(key,100):
+                raise ValidationError("Invalid "+key)
+            clean[key]=value
+        for key,choices in (("section_type",PageSection.SectionType.values),("background",PageSection.Background.values),("image_position",PageSection.ImagePosition.values)):
+            if clean[key] not in choices:
+                raise ValidationError("Invalid "+key)
+        url=clean["button_url"]
+        if url:
+            try:
+                parsed=urlsplit(url)
+                valid=(url.startswith("/") and not url.startswith("//") and not parsed.netloc) or url.startswith("#") or (parsed.scheme=="https" and parsed.hostname and not parsed.username and not parsed.password)
+            except ValueError:
+                valid=False
+            if not valid or "\\" in url or any(ord(c)<32 for c in url):
+                raise ValidationError("Invalid button URL.")
+        image=row.get("image","")
+        if not isinstance(image,str) or image not in media:
+            raise ValidationError("Choose an existing CMS photograph.")
+        clean["image"]=image
+        raw=row.get("appearance",{})
+        clean["appearance"]=appearance(raw)
+        if clean["appearance"]!=raw:
+            raise ValidationError("Invalid appearance settings.")
+        if type(row.get("is_published",True)) is not bool:
+            raise ValidationError("Invalid visibility.")
+        clean["is_published"]=row.get("is_published",True)
+        result.append(clean)
+    return result
+
+def permitted(request):
+    return all(request.user.has_perm("api."+p) for p in ("change_sitepage","change_pagesection","add_pagesection"))
+
+@require_http_methods(["GET","POST"])
+def builder(request, page_id=None):
+    if not permitted(request):
+        raise PermissionDenied
+    if page_id is None:
+        return render(request,"admin/builder_index.html",{**admin.site.each_context(request),"title":"Visual page builder","pages":SitePage.objects.all()})
+    page=get_object_or_404(SitePage,pk=page_id)
+    if request.method=="GET":
+        rows=snapshot(page)
+        media=media_library(page)
+        state=page.builder_draft or {"rows":rows,"revision":revision(rows),"use_cms_layout":page.use_cms_layout}
+        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices)})
+    try:
+        if len(request.body)>2000000:
+            return JsonResponse({"error":"Draft too large"},status=413)
+        data=json.loads(request.body)
+        if not isinstance(data,dict) or data.get("action") not in ("save","publish","discard"):
+            raise ValidationError("Invalid action.")
+        with transaction.atomic():
+            page=SitePage.objects.select_for_update().get(pk=page_id)
+            list(page.sections.select_for_update())
+            current=snapshot(page)
+            if data.get("action")=="discard":
+                page.builder_draft={}
+                page.save(update_fields=["builder_draft"])
+                return JsonResponse({"ok":True})
+            if data.get("revision")!=revision(current):
+                return JsonResponse({"error":"Published content changed. Reload before editing."},status=409)
+            rows=validate_rows(data.get("rows"),{r["id"] for r in current},{"",*media_library(page).keys()})
+            if type(data.get("use_cms_layout")) is not bool:
+                raise ValidationError("Invalid layout option.")
+            if data["action"]=="save":
+                page.builder_draft={"rows":rows,"revision":revision(current),"use_cms_layout":data["use_cms_layout"]}
+                page.save(update_fields=["builder_draft"])
+            else:
+                retained={r["id"] for r in rows if r["id"] is not None}
+                removed={r["id"] for r in current}-retained
+                if removed and not request.user.has_perm("api.delete_pagesection"):
+                    raise PermissionDenied
+                page.sections.filter(pk__in=removed).update(is_published=False)
+                for i,row in enumerate(rows):
+                    values={k:v for k,v in row.items() if k!="id"}
+                    values["sort_order"]=i*10
+                    if row["id"] is None:
+                        PageSection.objects.create(page=page,**values)
+                    else:
+                        page.sections.filter(pk=row["id"]).update(**values)
+                page.use_cms_layout=data["use_cms_layout"]
+                page.builder_draft={}
+                page.save(update_fields=["use_cms_layout","builder_draft","updated_at"])
+            return JsonResponse({"ok":True})
+    except (ValidationError,ValueError,TypeError) as exc:
+        return JsonResponse({"error":str(exc)},status=400)
+
+def media_library(page):
+    result={}
+    for item in GalleryItem.objects.filter(is_published=True,media_type="image").exclude(image="")[:500]:
+        result[item.image.name]={"url":item.image.url,"label":item.title}
+    for section in page.sections.exclude(image=""):
+        result[section.image.name]={"url":section.image.url,"label":section.heading or "Existing section image"}
+    return result
