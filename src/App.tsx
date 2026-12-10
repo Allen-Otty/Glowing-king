@@ -1,3 +1,4 @@
+import { designVariables, normalizeDesign } from './designTokens'
 import { ResponsiveImage } from './ResponsiveImage'
 import { optimizedImage, heroWidths, heroSizes } from './imageDelivery'
 import { routeSeo, origin } from './seo'
@@ -71,6 +72,9 @@ function WebsiteBranding(){
  const {settings,pages,farms,articles,farmsState,articlesState}=useSiteData();const location=useLocation()
  useEffect(()=>{
   const root=document.documentElement
+  root.toggleAttribute('data-studio',!!settings.design_tokens)
+  root.dataset.studioTheme=String(normalizeDesign(settings.design_tokens).theme)
+  for(const [key,value] of Object.entries(designVariables(settings.design_tokens)))root.style.setProperty(key,value)
   for(const [name,value] of Object.entries({'--brand-primary':settings.primary_color,'--brand-secondary':settings.secondary_color,'--brand-accent':settings.accent_color,'--brand-background':settings.background_color}))root.style.setProperty(name,value)
   const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]')||document.createElement('link')
   icon.rel='icon'
