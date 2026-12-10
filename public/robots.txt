@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /cms-api/
+Sitemap: https://ellfarm-agri-ventures.vercel.app/sitemap.xml
