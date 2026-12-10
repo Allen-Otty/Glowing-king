@@ -137,6 +137,11 @@ class SitePageSerializer(serializers.ModelSerializer):
 from .models import WebsiteSettings
 
 class WebsiteSettingsSerializer(serializers.ModelSerializer):
+    design_tokens = serializers.SerializerMethodField()
+
+    def get_design_tokens(self, obj):
+        from .studio import design_values
+        return design_values(obj) if obj.design_tokens else {}
     class Meta:
         model = WebsiteSettings
         fields = ["business_name","tagline","logo","dark_logo","favicon","social_image","whatsapp_number","secondary_phone","catalogue_url","whatsapp_message","whatsapp_contact","whatsapp_catalogue","floating_whatsapp","email","address","opening_hours","maps_url","facebook","instagram","tiktok","linkedin","youtube","primary_color","secondary_color","accent_color","background_color","seo_title","seo_description","footer_text","show_gallery_nav","show_events_nav","updated_at","design_tokens"]
