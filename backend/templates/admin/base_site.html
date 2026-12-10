@@ -6,4 +6,4 @@
 {% elif website_brand.logo %}<img src="{{ website_brand.logo.url }}" alt="" style="max-height:44px;max-width:120px;object-fit:contain;">{% endif %}
 {{ website_brand.business_name|default:site_header }} — Staff Console</a></div>
 {% endblock %}
-{% block nav-global %}{% if perms.api.change_websitesettings %}<a href="{% url 'ellfarm_studio' %}">Ellfarm Studio</a>{% endif %}{% endblock %}
+{% block nav-global %}{% if perms.api.change_sitepage and perms.api.change_pagesection and perms.api.add_pagesection %}<a href="{% url 'ellfarm_builder' %}">Visual builder</a> · {% endif %}{% if perms.api.change_websitesettings %}<a href="{% url 'ellfarm_studio' %}">Ellfarm Studio</a>{% endif %}{% endblock %}
