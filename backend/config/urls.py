@@ -45,6 +45,7 @@ urlpatterns = [
     path("", homepage, name="homepage"),
     path("health/", health),
     path("django-admin/", admin.site.urls),
+    path("api/v1/website-settings/", views.website_settings, name="website_settings"),
     path("api/v1/website-media/", views.website_media, name="website_media"),
     path("api/v1/", include(router.urls)),
     path("api/v1/auth/token/", StaffTokenView.as_view(), name="token_obtain_pair"),
