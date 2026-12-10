@@ -132,3 +132,12 @@ class SitePageSerializer(serializers.ModelSerializer):
     def get_sections(self, obj):
         sections = obj.sections.filter(is_published=True).order_by("sort_order", "pk")
         return PageSectionSerializer(sections, many=True, context=self.context).data
+
+
+from .models import WebsiteSettings
+
+class WebsiteSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = WebsiteSettings
+        fields = ["business_name","tagline","logo","dark_logo","favicon","social_image","whatsapp_number","secondary_phone","catalogue_url","whatsapp_message","whatsapp_contact","whatsapp_catalogue","floating_whatsapp","email","address","opening_hours","maps_url","facebook","instagram","tiktok","linkedin","youtube","primary_color","secondary_color","accent_color","background_color","seo_title","seo_description","footer_text","show_gallery_nav","show_events_nav","updated_at"]
+        read_only_fields = fields
