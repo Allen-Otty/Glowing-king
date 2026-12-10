@@ -18,8 +18,8 @@ def appearance(raw):
     return {k:v for k,v in raw.items() if k in STYLES and any(type(v) is type(x) and v==x for x in STYLES[k])}
 def snapshot(page):
     return [{"id":s.pk, **{k:getattr(s,k) for k in FIELDS}, "image":s.image.name or "", "appearance":appearance(s.appearance), "is_published":s.is_published} for s in page.sections.all()]
-def revision(rows):
-    return hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
+def revision(rows, layout):
+    return hashlib.sha256(json.dumps([rows,layout],sort_keys=True).encode()).hexdigest()
 def validate_rows(rows, originals, media):
     if not isinstance(rows,list) or len(rows)>100:
         raise ValidationError("Use at most 100 sections.")
@@ -56,7 +56,7 @@ def validate_rows(rows, originals, media):
         clean["image"]=image
         raw=row.get("appearance",{})
         clean["appearance"]=appearance(raw)
-        if clean["appearance"]!=raw:
+        if not isinstance(raw,dict) or len(clean["appearance"])!=len(raw):
             raise ValidationError("Invalid appearance settings.")
         if type(row.get("is_published",True)) is not bool:
             raise ValidationError("Invalid visibility.")
@@ -72,12 +72,14 @@ def builder(request, page_id=None):
     if not permitted(request):
         raise PermissionDenied
     if page_id is None:
+        if request.method!="GET":
+            return JsonResponse({"error":"Select a page"},status=405)
         return render(request,"admin/builder_index.html",{**admin.site.each_context(request),"title":"Visual page builder","pages":SitePage.objects.all()})
     page=get_object_or_404(SitePage,pk=page_id)
     if request.method=="GET":
         rows=snapshot(page)
         media=media_library(page)
-        state=page.builder_draft or {"rows":rows,"revision":revision(rows),"use_cms_layout":page.use_cms_layout}
+        state=page.builder_draft or {"rows":rows,"revision":revision(rows,page.use_cms_layout),"use_cms_layout":page.use_cms_layout}
         return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices)})
     try:
         if len(request.body)>2000000:
@@ -93,13 +95,15 @@ def builder(request, page_id=None):
                 page.builder_draft={}
                 page.save(update_fields=["builder_draft"])
                 return JsonResponse({"ok":True})
-            if data.get("revision")!=revision(current):
+            if data.get("revision")!=revision(current,page.use_cms_layout):
                 return JsonResponse({"error":"Published content changed. Reload before editing."},status=409)
             rows=validate_rows(data.get("rows"),{r["id"] for r in current},{"",*media_library(page).keys()})
             if type(data.get("use_cms_layout")) is not bool:
                 raise ValidationError("Invalid layout option.")
+            if data["action"]=="publish" and data["use_cms_layout"] and not any(r["is_published"] for r in rows):
+                raise ValidationError("Publish at least one visible section when CMS layout is enabled.")
             if data["action"]=="save":
-                page.builder_draft={"rows":rows,"revision":revision(current),"use_cms_layout":data["use_cms_layout"]}
+                page.builder_draft={"rows":rows,"revision":revision(current,page.use_cms_layout),"use_cms_layout":data["use_cms_layout"]}
                 page.save(update_fields=["builder_draft"])
             else:
                 retained={r["id"] for r in rows if r["id"] is not None}
