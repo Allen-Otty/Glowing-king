@@ -1,0 +1,11 @@
+export const origin="https://ellfarm-agri-ventures.vercel.app"
+export const publicPages=[["/","Integrated Agriculture in Kenya","Ellfarm Agri-Ventures provides integrated farming, agricultural consultancy and farmer education in Vihiga County, Kenya."],["/about","About Ellfarm","Learn about Ellfarm Agri-Ventures, its agricultural enterprises and commitment to sustainable farming."],["/services","Agricultural Services","Explore agricultural services, consultancy, inputs and practical farmer support."],["/farms","Farm Enterprises","Explore Ellfarm's integrated livestock and crop enterprises."],["/livestock","Livestock Production","Discover livestock production and breeding stock enquiries at Ellfarm."],["/horticulture","Horticulture","Explore African leafy vegetables, bananas and fruit tree nursery development."],["/animal-feeds","Agricultural Inputs","Enquire about agricultural inputs, seeds and animal feeds."],["/feed-production","Feed Production","Explore feed production and agricultural enterprise planning."],["/farm-management","Farm Planning and Management","Explore farm planning, agricultural consultancy and enterprise management."],["/veterinary-support","Veterinary Support","Enquire about livestock health and production support."],["/extension","Farmer Education","Explore extension services, farmer education and agricultural demonstrations."],["/gallery","Farm Gallery","View published photographs of Ellfarm agricultural activities."],["/events","Agricultural Events","Explore published agricultural events and learning visits."],["/knowledge","Knowledge Centre","Explore agricultural learning resources and practical farming guidance."]] as const
+export function routeSeo(path:string){
+ const clean=path.replace(/\/+$/,'')||'/'
+ const exact=publicPages.find(p=>p[0]===clean)
+ const parent=publicPages.find(p=>p[0]!=='/'&&clean.startsWith(p[0]+'/'))
+ const selected=exact||parent
+ const known=!!exact||/^\/(farms|knowledge)\/[a-z0-9-]+$/.test(clean)
+ const redirect=/^\/(contact|shop)(\/|$)/.test(clean)
+ return {canonical:origin+(known?clean:redirect?clean:'/'),title:(selected?.[1]||'Ellfarm Agri-Ventures')+(selected?' | Ellfarm Agri-Ventures':''),description:selected?.[2]||publicPages[0][2],noindex:!known}
+}
