@@ -1,0 +1,27 @@
+# Ellfarm Agri-Ventures
+
+> Integrated agriculture, agricultural consultancy and practical farmer education in Mwibona Ward, Luanda, Vihiga County, Kenya.
+
+Ellfarm's agricultural enterprises include livestock, African leafy vegetables, bananas and crop production, with fruit tree nursery development. Current product availability, pricing and visit arrangements should be confirmed with the business. The public website provides information about services and agricultural learning; contact and catalogue links may open WhatsApp Business.
+
+## Public website resources
+
+- [Integrated Agriculture in Kenya](https://ellfarm-agri-ventures.vercel.app/): Ellfarm Agri-Ventures provides integrated farming, agricultural consultancy and farmer education in Vihiga County, Kenya.
+- [About Ellfarm](https://ellfarm-agri-ventures.vercel.app/about): Learn about Ellfarm Agri-Ventures, its agricultural enterprises and commitment to sustainable farming.
+- [Agricultural Services](https://ellfarm-agri-ventures.vercel.app/services): Explore agricultural services, consultancy, inputs and practical farmer support.
+- [Farm Enterprises](https://ellfarm-agri-ventures.vercel.app/farms): Explore Ellfarm's integrated livestock and crop enterprises.
+- [Livestock Production](https://ellfarm-agri-ventures.vercel.app/livestock): Discover livestock production and breeding stock enquiries at Ellfarm.
+- [Horticulture](https://ellfarm-agri-ventures.vercel.app/horticulture): Explore African leafy vegetables, bananas and fruit tree nursery development.
+- [Agricultural Inputs](https://ellfarm-agri-ventures.vercel.app/animal-feeds): Enquire about agricultural inputs, seeds and animal feeds.
+- [Feed Production](https://ellfarm-agri-ventures.vercel.app/feed-production): Explore feed production and agricultural enterprise planning.
+- [Farm Planning and Management](https://ellfarm-agri-ventures.vercel.app/farm-management): Explore farm planning, agricultural consultancy and enterprise management.
+- [Veterinary Support](https://ellfarm-agri-ventures.vercel.app/veterinary-support): Enquire about livestock health and production support.
+- [Farmer Education](https://ellfarm-agri-ventures.vercel.app/extension): Explore extension services, farmer education and agricultural demonstrations.
+- [Farm Gallery](https://ellfarm-agri-ventures.vercel.app/gallery): View published photographs of Ellfarm agricultural activities.
+- [Agricultural Events](https://ellfarm-agri-ventures.vercel.app/events): Explore published agricultural events and learning visits.
+- [Knowledge Centre](https://ellfarm-agri-ventures.vercel.app/knowledge): Explore agricultural learning resources and practical farming guidance.
+
+## Contact and catalogue
+
+- [Contact Ellfarm](https://ellfarm-agri-ventures.vercel.app/contact): Customer enquiries.
+- [Catalogue](https://ellfarm-agri-ventures.vercel.app/shop): Current catalogue or WhatsApp Business catalogue.
