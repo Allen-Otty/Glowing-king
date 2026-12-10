@@ -144,3 +144,34 @@ class PageSectionForm(PhotoForm):
     class Meta:
         model = PageSection
         fields = "__all__"
+
+
+from .models import WebsiteSettings
+
+class WebsiteSettingsForm(forms.ModelForm):
+    class Meta:
+        model = WebsiteSettings
+        fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        for field in ("logo", "dark_logo", "favicon", "social_image"):
+            upload = cleaned.get(field)
+            if not isinstance(upload, UploadedFile):
+                continue
+            try:
+                if upload.size > 12 * 1024 * 1024:
+                    raise ValidationError("Choose an image no larger than 12 MB.")
+                upload.seek(0)
+                with Image.open(upload) as original:
+                    if original.format not in {"PNG", "JPEG", "WEBP"} or getattr(original, "is_animated", False) or original.width * original.height > 25_000_000:
+                        raise ValidationError("Choose a still PNG, JPEG or WebP image, up to 25 megapixels.")
+                    image = ImageOps.exif_transpose(original).convert("RGBA")
+                    limit = 128 if field == "favicon" else 1600 if field == "social_image" else 800
+                    image.thumbnail((limit, limit), Image.Resampling.LANCZOS)
+                    output = BytesIO()
+                    image.save(output, "WEBP", lossless=True, method=4)
+                cleaned[field] = SimpleUploadedFile(uuid4().hex + ".webp", output.getvalue(), content_type="image/webp")
+            except (ValidationError, UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+                self.add_error(field, exc if isinstance(exc, ValidationError) else "Invalid or unsafe image.")
+        return cleaned

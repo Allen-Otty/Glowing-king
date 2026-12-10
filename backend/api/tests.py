@@ -416,3 +416,71 @@ class CmsAdminSaveTests(APITestCase):
         self.assertContains(response, "The image could not be saved to media storage.")
         self.page.refresh_from_db()
         self.assertEqual(self.page.title, original)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class WebsiteSettingsTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_public_settings_are_read_only_and_fresh(self):
+        from .models import WebsiteSettings
+        record = WebsiteSettings.objects.get(pk=1)
+        record.whatsapp_number = "254700000001"
+        record.full_clean()
+        record.save()
+        response = self.client.get("/api/v1/website-settings/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["whatsapp_number"], "254700000001")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.client.post("/api/v1/website-settings/", {"whatsapp_number": "254700000002"}).status_code, 405)
+        self.assertNotIn("password", response.data)
+
+    def test_invalid_catalogue_number_and_colour_are_rejected(self):
+        from .models import WebsiteSettings
+        record = WebsiteSettings.objects.get(pk=1)
+        record.catalogue_url = "https://wa.me/c/254700000002"
+        record.primary_color = "red; background: url(x)"
+        with self.assertRaises(ValidationError) as error:
+            record.full_clean()
+        self.assertIn("catalogue_url", error.exception.message_dict)
+        self.assertIn("primary_color", error.exception.message_dict)
+
+    def test_logo_form_retains_transparency(self):
+        from .models import WebsiteSettings
+        from .media import WebsiteSettingsForm
+        from django.forms.models import model_to_dict
+        record = WebsiteSettings.objects.get(pk=1)
+        data = model_to_dict(record)
+        buffer = BytesIO()
+        Image.new("RGBA", (64, 64), (20, 80, 30, 0)).save(buffer, "PNG")
+        upload = SimpleUploadedFile("logo.png", buffer.getvalue(), content_type="image/png")
+        form = WebsiteSettingsForm(data=data, files={"logo": upload}, instance=record)
+        self.assertTrue(form.is_valid(), form.errors)
+        with Image.open(form.cleaned_data["logo"]) as image:
+            self.assertEqual(image.format, "WEBP")
+            self.assertEqual(image.convert("RGBA").getpixel((0, 0))[3], 0)
+
+    def test_admin_updates_settings_without_rewriting_page_content(self):
+        from .models import WebsiteSettings
+        from django.forms.models import model_to_dict
+        user = get_user_model().objects.create_superuser(username="settings-owner", password="test-password")
+        self.client.force_login(user)
+        record = WebsiteSettings.objects.get(pk=1)
+        title = SitePage.objects.get(slug="home").title
+        data = model_to_dict(record)
+        for field in ("logo", "dark_logo", "favicon", "social_image"):
+            data.pop(field, None)
+        data["whatsapp_number"] = "+254 700 000 003"
+        data["business_name"] = "Ellfarm Updated"
+        data["_continue"] = "Save and continue editing"
+        url = "/django-admin/api/websitesettings/1/change/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.post(url, data, format="multipart")
+        self.assertEqual(response.status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.whatsapp_number, "254700000003")
+        self.assertEqual(record.business_name, "Ellfarm Updated")
+        self.assertEqual(SitePage.objects.get(slug="home").title, title)
+        self.assertEqual(WebsiteSettings.objects.count(), 1)

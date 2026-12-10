@@ -1,0 +1,9 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }} | {{ website_brand.business_name|default:site_title }}{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}" style="display:flex;align-items:center;gap:12px;">
+{% if website_brand.dark_logo %}<img src="{{ website_brand.dark_logo.url }}" alt="" style="max-height:44px;max-width:120px;object-fit:contain;">
+{% elif website_brand.logo %}<img src="{{ website_brand.logo.url }}" alt="" style="max-height:44px;max-width:120px;object-fit:contain;">{% endif %}
+{{ website_brand.business_name|default:site_header }} — Staff Console</a></div>
+{% endblock %}
+{% block nav-global %}{% endblock %}

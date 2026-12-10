@@ -99,3 +99,16 @@ def website_media(request):
 class SitePageViewSet(PublicReadOnlyViewSet):
     queryset = SitePage.objects.filter(is_published=True).prefetch_related("sections").order_by("name")
     serializer_class = SitePageSerializer
+
+
+from .models import WebsiteSettings
+from .serializers import WebsiteSettingsSerializer
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@throttle_classes([PublicContentThrottle])
+def website_settings(request):
+    record = WebsiteSettings.objects.filter(pk=1).first() or WebsiteSettings()
+    response = Response(WebsiteSettingsSerializer(record, context={"request": request}).data)
+    add_never_cache_headers(response)
+    return response

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { products } from './data'
-import { normalizeWhatsAppShareUrl, DEFAULT_WHATSAPP_CATALOGUE_URL } from './whatsapp'
+import { normalizeWhatsAppShareUrl, normalizeWhatsAppNumber, ELFARM_WHATSAPP_NUMBER, DEFAULT_WHATSAPP_CATALOGUE_URL } from './whatsapp'
 
 type WebsitePhoto = {url:string;alt:string}
 export type CmsPageSection = {id:number;sectionType:'text'|'image_text'|'feature_list'|'callout'|'cta'|'cards'|'accordion'|'centered';eyebrow:string;heading:string;body:string;bullets:string;image?:string;imagePosition:'left'|'right';buttonLabel:string;buttonUrl:string;background:'white'|'light'|'dark';sortOrder:number}
@@ -11,7 +11,17 @@ export type FarmRecord={slug:string;name:string;type:string;description:string;t
 export type ArticleRecord={slug:string;title:string;category:string;summary:string;body:string;image?:string}
 export type EventRecord={id:number;slug:string;title:string;description:string;venue:string;startsAt:string;endsAt:string|null;registrationOpen:boolean}
 type ReadState='static'|'loading'|'ready'|'error'
-type SiteData={pagesState:ReadState;farms:FarmRecord[];farmsState:ReadState;articles:ArticleRecord[];articlesState:ReadState;events:EventRecord[];eventsState:ReadState;refresh:()=>void;gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string;pages:Record<string,CmsPage>}
+export type WebsiteSettings = {
+ business_name:string;tagline:string;logo?:string;dark_logo?:string;favicon?:string;social_image?:string;
+ whatsapp_number:string;secondary_phone:string;catalogue_url:string;whatsapp_message:string;
+ whatsapp_contact:boolean;whatsapp_catalogue:boolean;floating_whatsapp:boolean;
+ email:string;address:string;maps_url:string;opening_hours:string;facebook:string;instagram:string;tiktok:string;linkedin:string;youtube:string;
+ primary_color:string;secondary_color:string;accent_color:string;background_color:string;seo_title:string;seo_description:string;footer_text:string;show_gallery_nav:boolean;show_events_nav:boolean
+}
+export const defaultWebsiteSettings:WebsiteSettings={
+ business_name:'Ellfarm Agri-Ventures',tagline:'Farm · Innovation · Sustainability',whatsapp_number:ELFARM_WHATSAPP_NUMBER,secondary_phone:'',catalogue_url:'',whatsapp_message:'Hello Ellfarm Agri-Ventures, I would like to make an enquiry.',whatsapp_contact:true,whatsapp_catalogue:true,floating_whatsapp:true,email:'elfarmagroventures@gmail.com',address:'Mwibona Ward, Luanda Township, Vihiga County, Kenya',maps_url:'',opening_hours:'',facebook:'',instagram:'',tiktok:'',linkedin:'',youtube:'',primary_color:'#173e29',secondary_color:'#578344',accent_color:'#dfc478',background_color:'#f3f2e9',seo_title:'Ellfarm Agri-Ventures | Integrated Agriculture Kenya',seo_description:'Integrated agriculture, consultancy and practical farmer education in Vihiga County, Kenya.',footer_text:'Growing with farmers.',show_gallery_nav:false,show_events_nav:false
+}
+type SiteData={settings:WebsiteSettings;settingsState:ReadState;pagesState:ReadState;farms:FarmRecord[];farmsState:ReadState;articles:ArticleRecord[];articlesState:ReadState;events:EventRecord[];eventsState:ReadState;refresh:()=>void;gallery:GalleryPhoto[];galleryState:'static'|'loading'|'ready'|'error';photos:Record<string,WebsitePhoto>;catalogue:CatalogueProduct[];catalogueState:'static'|'loading'|'ready'|'error';whatsappCatalogueUrl?:string;pages:Record<string,CmsPage>}
 const staticCatalogue=products.map(({id,name,category,pack,price})=>({id,name,category,pack,price,availability:'on_request' as const,fallback:true}))
 const backendOrigin='https://glowing-king.onrender.com'
 const base=(()=>{if(import.meta.env.PROD)return new URL('/cms-api',window.location.origin).href;try {const url=new URL(import.meta.env.VITE_API_URL || '');if(url.username||url.password||url.search||url.hash)return '';if(url.protocol==='https:'||(import.meta.env.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))return url.href.replace(/\/$/,'')}catch{}return ''})()
@@ -39,7 +49,7 @@ async function readCollection(resource:string,signal:AbortSignal){
  return rows
 }
 const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)||DEFAULT_WHATSAPP_CATALOGUE_URL
-const Context=createContext<SiteData>({gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{},pagesState:'static',farms:[],farmsState:'static',articles:[],articlesState:'static',events:[],eventsState:'static',refresh:()=>{}})
+const Context=createContext<SiteData>({settings:defaultWebsiteSettings,settingsState:'static',gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{},pagesState:'static',farms:[],farmsState:'static',articles:[],articlesState:'static',events:[],eventsState:'static',refresh:()=>{}})
 async function getJson(url:string,signal:AbortSignal,cache:RequestCache='default'){
  const response=await fetch(url,{signal,cache,credentials:'omit',headers:{Accept:'application/json'}})
  if(!response.ok)throw Error('Website data unavailable (HTTP '+response.status+')')
@@ -50,6 +60,9 @@ function safeUrl(value:unknown):string|undefined{
  try {const u=new URL(value,import.meta.env.PROD?backendOrigin+'/':base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
 }
 export function SiteDataProvider({children}:{children:ReactNode}){
+ const [settings,setSettings]=useState<WebsiteSettings>(defaultWebsiteSettings)
+ const [settingsState,setSettingsState]=useState<ReadState>(base?'loading':'static')
+ const activeCatalogueUrl=settingsState==='static'?whatsappCatalogueUrl:(normalizeWhatsAppShareUrl(settings.catalogue_url)||'https://wa.me/c/'+settings.whatsapp_number)
  const [gallery,setGallery]=useState<GalleryPhoto[]>([])
  const [galleryState,setGalleryState]=useState<SiteData['galleryState']>(base?'loading':'static')
  const [photos,setPhotos]=useState<Record<string,WebsitePhoto>>({})
@@ -69,6 +82,21 @@ export function SiteDataProvider({children}:{children:ReactNode}){
  useEffect(()=>{
   if(!base)return
   const controller=new AbortController()
+  getJson(base+'/website-settings/',controller.signal,'no-store').then(raw=>{
+   const number=normalizeWhatsAppNumber(raw?.whatsapp_number)
+   if(!number||typeof raw?.business_name!=='string'||typeof raw?.whatsapp_contact!=='boolean'||typeof raw?.whatsapp_catalogue!=='boolean')throw Error('Invalid website settings')
+   const next={...defaultWebsiteSettings} as WebsiteSettings
+   for(const key of Object.keys(defaultWebsiteSettings) as (keyof WebsiteSettings)[]){
+    if(typeof raw[key]===typeof defaultWebsiteSettings[key])Object.assign(next,{[key]:raw[key]})
+   }
+   next.whatsapp_number=number
+   for(const key of ['logo','dark_logo','favicon','social_image'] as const)next[key]=safeUrl(raw[key])
+   for(const key of ['maps_url','facebook','instagram','tiktok','linkedin','youtube'] as const)next[key]=safeUrl(next[key])||''
+   for(const key of ['primary_color','secondary_color','accent_color','background_color'] as const)if(!/^#[0-9a-f]{6}$/i.test(next[key]))next[key]=defaultWebsiteSettings[key]
+   const shared=normalizeWhatsAppShareUrl(next.catalogue_url)
+   next.catalogue_url=shared===('https://wa.me/c/'+number)||shared===('https://wa.me/c/'+number+'/')?shared:''
+   if(!controller.signal.aborted){setSettings(next);setSettingsState('ready')}
+  }).catch(error=>{if(!controller.signal.aborted){setSettingsState('error');console.warn('Website settings unavailable',error)}})
   getJson(base+'/website-media/',controller.signal,'no-store').then(raw=>{
    const result:Record<string,WebsitePhoto>={}
    for(const [slot,entry] of Object.entries(raw as Record<string,WebsitePhoto>)){
@@ -127,7 +155,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
   readCollection('events',controller.signal).then(rows=>{setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
   return ()=>controller.abort()
  },[revision])
- return <Context.Provider value={{photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl,pages,pagesState,farms,farmsState,articles,articlesState,events,eventsState,refresh}}>{children}</Context.Provider>
+ return <Context.Provider value={{settings,settingsState,photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl:activeCatalogueUrl,pages,pagesState,farms,farmsState,articles,articlesState,events,eventsState,refresh}}>{children}</Context.Provider>
 }
 export const useSiteData=()=>useContext(Context)
 export const usePage=(slug:string)=>useContext(Context).pages[slug]
