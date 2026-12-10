@@ -94,6 +94,11 @@ function WebsiteBranding(){
   meta('og:description',description,true)
   meta('og:image',detail?.image||page?.heroImage||settings.social_image||settings.logo||'',true)
   meta('og:site_name',settings.business_name,true)
+  const shareImage=detail?.image||page?.heroImage||settings.social_image||settings.logo||''
+  meta('twitter:card',shareImage?'summary_large_image':'summary')
+  meta('twitter:title',title)
+  meta('twitter:description',description)
+  meta('twitter:image',shareImage)
   const schema=document.getElementById('business-schema')||document.createElement('script')
   schema.id='business-schema';schema.setAttribute('type','application/ld+json')
   schema.textContent=JSON.stringify({'@context':'https://schema.org','@type':'LocalBusiness','@id':origin+'/#business',name:settings.business_name,url:origin,description:settings.seo_description,address:{'@type':'PostalAddress',streetAddress:settings.address,addressCountry:'KE'},...(settings.logo?{logo:settings.logo}:{}),...(settings.whatsapp_number?{telephone:'+'+settings.whatsapp_number}:{}),...(settings.email?{email:settings.email}:{}),sameAs:[settings.facebook,settings.instagram,settings.tiktok,settings.linkedin,settings.youtube].filter(Boolean)})
