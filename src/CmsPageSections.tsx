@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { BusinessLink as Link } from './BusinessLink'
 import { ArrowUpRight } from 'lucide-react'
 import { usePage } from './siteData'
 
