@@ -10,6 +10,8 @@ export function heroDesignClass(page?: CmsPage) {
 export function HeroMedia({page,images}:{page?:CmsPage;images:(string|undefined)[]}) {
  const style=page?.heroStyle||'static'
  const slides=Array.from(new Set(images.filter((image):image is string=>Boolean(image))))
+ const first=slides[0]
+ useEffect(()=>{if(!first)return;const sources=imageSources(first,heroWidths,heroSizes);const link=document.createElement('link');link.rel='preload';link.as='image';link.href=sources.src;if(sources.srcSet)link.imageSrcset=sources.srcSet;if(sources.sizes)link.imageSizes=sources.sizes;link.fetchPriority='high';document.head.appendChild(link);return ()=>link.remove()},[first])
  const [index,setIndex]=useState(0)
  const [paused,setPaused]=useState(false)
  const [loaded,setLoaded]=useState<string[]>([])
