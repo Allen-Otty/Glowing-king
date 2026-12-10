@@ -1,0 +1,13 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'api/studio.css' %}">{% endblock %}
+{% block content %}
+<div class="studio">
+<aside class="studio-sidebar"><h2>Ellfarm Studio</h2><p>WORKSPACE</p><a href="{% url 'ellfarm_studio' %}" aria-current="page">Appearance & typography</a><a href="{% url 'admin:api_sitepage_changelist' %}">Pages</a><a href="{% url 'admin:api_pagesection_changelist' %}">Page sections</a><a href="{% url 'admin:api_websitesettings_change' 1 %}">Brand & business settings</a><a href="{% url 'admin:api_galleryitem_changelist' %}">Media library</a><a href="{% url 'admin:api_product_changelist' %}">Catalogue</a><a href="{% url 'admin:api_event_changelist' %}">Events</a><a href="{% url 'admin:api_article_changelist' %}">Articles</a><a href="{% url 'admin:index' %}">Staff console</a></aside>
+<div class="studio-main"><h1>Appearance & typography</h1><p>Change the global design without modifying page content. Preview changes before publishing.</p>
+<div class="studio-grid"><form method="post" id="design-form">{% csrf_token %}{{ form.as_p }}<button type="submit" class="studio-publish">Publish appearance</button></form>
+<div><div class="studio-controls"><button type="button" data-width="100%">Desktop</button><button type="button" data-width="768px">Tablet</button><button type="button" data-width="375px">Mobile</button></div><div id="studio-preview"><small>ELLFARM AGRI-VENTURES</small><h2>Growing Together. Transforming Agriculture.</h2><p>Integrated farming, innovation and practical agricultural solutions.</p><span class="preview-button">Explore our farm</span><div class="preview-grid"><article>Horticulture</article><article>Livestock</article><article>Farmer education</article><article>Farm planning</article></div></div><p>Design sample; the live site retains all existing page content.</p></div></div>
+<h2>Installed feature modules</h2><div class="module-grid">{% for title, description in modules %}<article><strong>{{ title }}</strong><p>{{ description }} · Existing CMS</p></article>{% endfor %}</div>
+<h2>Builder foundation</h2><p>Existing supported block types: {{ block_types|join:", " }}. Drag-and-drop editing and template installation are planned for subsequent phases.</p></div></div>
+<script src="{% static 'api/studio.js' %}" defer></script>
+{% endblock %}
