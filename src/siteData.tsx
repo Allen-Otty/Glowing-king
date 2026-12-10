@@ -1,3 +1,7 @@
+import { useLocation } from 'react-router-dom'
+import { ResponsiveImage } from './ResponsiveImage'
+import { cardWidths, cardSizes, contentWidths, contentSizes } from './imageDelivery'
+import { readPublicJson, clearPublicCache, resourcesForPath } from './publicContent'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { products } from './data'
 import { normalizeWhatsAppShareUrl, normalizeWhatsAppNumber, ELFARM_WHATSAPP_NUMBER, DEFAULT_WHATSAPP_CATALOGUE_URL } from './whatsapp'
@@ -50,11 +54,7 @@ async function readCollection(resource:string,signal:AbortSignal){
 }
 const whatsappCatalogueUrl=normalizeWhatsAppShareUrl(import.meta.env.VITE_WHATSAPP_CATALOG_URL)||DEFAULT_WHATSAPP_CATALOGUE_URL
 const Context=createContext<SiteData>({settings:defaultWebsiteSettings,settingsState:'static',gallery:[],galleryState:'static',photos:{},catalogue:staticCatalogue,catalogueState:'static',whatsappCatalogueUrl,pages:{},pagesState:'static',farms:[],farmsState:'static',articles:[],articlesState:'static',events:[],eventsState:'static',refresh:()=>{}})
-async function getJson(url:string,signal:AbortSignal,cache:RequestCache='default'){
- const response=await fetch(url,{signal,cache,credentials:'omit',headers:{Accept:'application/json'}})
- if(!response.ok)throw Error('Website data unavailable (HTTP '+response.status+')')
- return response.json()
-}
+async function getJson(url:string,signal:AbortSignal,_cache:RequestCache='default'){return readPublicJson(url,signal)}
 function safeUrl(value:unknown):string|undefined{
  if(typeof value!=='string'||!value.trim())return
  try {const u=new URL(value,import.meta.env.PROD?backendOrigin+'/':base+'/');if(!u.username&&!u.password&&(u.protocol==='https:'||(import.meta.env.DEV&&u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))return u.href}catch{}
@@ -76,12 +76,15 @@ export function SiteDataProvider({children}:{children:ReactNode}){
  const [articlesState,setArticlesState]=useState<ReadState>(base?'loading':'static')
  const [events,setEvents]=useState<EventRecord[]>([])
  const [eventsState,setEventsState]=useState<ReadState>(base?'loading':'static')
+ const route=useLocation().pathname.split('/').filter(Boolean)[0]||'home'
  const [revision,setRevision]=useState(0)
- const refresh=()=>setRevision(n=>n+1)
- useEffect(()=>{let last=Date.now();const onFocus=()=>{if(document.visibilityState==='visible'&&Date.now()-last>15000){last=Date.now();setRevision(n=>n+1)}};window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}},[])
+ const refresh=()=>{clearPublicCache();setRevision(n=>n+1)}
+ useEffect(()=>{let last=Date.now();const onFocus=()=>{if(document.visibilityState==='visible'&&Date.now()-last>15000){last=Date.now();clearPublicCache();setRevision(n=>n+1)}};window.addEventListener('focus',onFocus);document.addEventListener('visibilitychange',onFocus);return()=>{window.removeEventListener('focus',onFocus);document.removeEventListener('visibilitychange',onFocus)}},[])
  useEffect(()=>{
   if(!base)return
   const controller=new AbortController()
+  const needed=resourcesForPath('/'+route)
+  setSettingsState('loading')
   getJson(base+'/website-settings/',controller.signal,'no-store').then(raw=>{
    const number=normalizeWhatsAppNumber(raw?.whatsapp_number)
    if(!number||typeof raw?.business_name!=='string'||typeof raw?.whatsapp_contact!=='boolean'||typeof raw?.whatsapp_catalogue!=='boolean')throw Error('Invalid website settings')
@@ -102,9 +105,9 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    for(const [slot,entry] of Object.entries(raw as Record<string,WebsitePhoto>)){
     const url=safeUrl(entry?.url);if(url&&typeof entry.alt==='string')result[slot]={url,alt:entry.alt}
    }
-   setPhotos(result)
+   if(!controller.signal.aborted)setPhotos(result)
   }).catch(error=>{if(!controller.signal.aborted)console.warn('CMS media unavailable',error)})
-  ;(async()=>{
+  if(needed.includes('gallery'))void (async()=>{
    let next:string|null=base+'/gallery/'
    const rows:GalleryPhoto[]=[]
    let pages=0
@@ -116,7 +119,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     for(const p of data.results){const url=safeUrl(p.image);if(p.media_type==='image'&&url)rows.push({id:p.id,title:p.title,category:p.category.includes(':')?'Farm and services':p.category||'Gallery',url,alt:p.alt_text||p.title})}
     next=data.next
    }
-   setGallery(rows);setGalleryState('ready')
+   if(!controller.signal.aborted){setGallery(rows);setGalleryState('ready')}
   })().catch(()=>{if(!controller.signal.aborted)setGalleryState('error')})
   ;(async()=>{
    let next:string|null=base+'/pages/'
@@ -134,9 +137,9 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     }
     next=data.next
    }
-   setPages(rows);setPagesState('ready')
+   if(!controller.signal.aborted){setPages(rows);setPagesState('ready')}
   })().catch(error=>{if(!controller.signal.aborted){setPagesState('error');console.warn('Ellfarm CMS pages could not be loaded',error)}})
-  ;(async()=>{
+  if(needed.includes('products'))void (async()=>{
    let next:string|null=base+'/products/'
    const rows:CatalogueProduct[]=[]
    let pages=0
@@ -148,13 +151,13 @@ export function SiteDataProvider({children}:{children:ReactNode}){
     for(const p of data.results){rows.push({id:p.id,name:p.name,category:p.category.name,pack:p.pack_size||p.summary||'Availability on request',price:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:(p.price!==null&&p.price!==undefined?'KES '+p.price:(p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:(p.price_label||'Request price'))),regularPrice:p.regular_price!==null&&p.regular_price!==undefined?'KES '+p.regular_price:undefined,salePrice:p.sale_price!==null&&p.sale_price!==undefined?'KES '+p.sale_price:undefined,sku:typeof p.sku==='string'?p.sku:undefined,availability:['in_stock','on_request','out_of_stock'].includes(p.availability)?p.availability:'on_request',whatsappProductUrl:normalizeWhatsAppShareUrl(p.whatsapp_product_url),image:safeUrl(p.image),featured:p.is_featured})}
     next=data.next
    }
-   setCatalogue(rows);setState('ready')
+   if(!controller.signal.aborted){setCatalogue(rows);setState('ready')}
   })().catch(()=>{if(!controller.signal.aborted)setState('error')})
-  readCollection('farms',controller.signal).then(rows=>{setFarms(rows.map(p=>({slug:p.slug,name:p.name,type:p.farm_type||'Farm enterprise',description:p.description||'',topics:Array.isArray(p.learning_topics)?p.learning_topics.filter((t:unknown)=>typeof t==='string'):[],image:safeUrl(p.image)})));setFarmsState('ready')}).catch(()=>{if(!controller.signal.aborted)setFarmsState('error')})
-  readCollection('articles',controller.signal).then(rows=>{setArticles(rows.map(p=>({slug:p.slug,title:p.title,category:p.category||'Agriculture',summary:p.excerpt||'',body:p.body||'',image:safeUrl(p.cover_image)})));setArticlesState('ready')}).catch(()=>{if(!controller.signal.aborted)setArticlesState('error')})
-  readCollection('events',controller.signal).then(rows=>{setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
+  if(needed.includes('farms'))readCollection('farms',controller.signal).then(rows=>{if(controller.signal.aborted)return;setFarms(rows.map(p=>({slug:p.slug,name:p.name,type:p.farm_type||'Farm enterprise',description:p.description||'',topics:Array.isArray(p.learning_topics)?p.learning_topics.filter((t:unknown)=>typeof t==='string'):[],image:safeUrl(p.image)})));setFarmsState('ready')}).catch(()=>{if(!controller.signal.aborted)setFarmsState('error')})
+  if(needed.includes('articles'))readCollection('articles',controller.signal).then(rows=>{if(controller.signal.aborted)return;setArticles(rows.map(p=>({slug:p.slug,title:p.title,category:p.category||'Agriculture',summary:p.excerpt||'',body:p.body||'',image:safeUrl(p.cover_image)})));setArticlesState('ready')}).catch(()=>{if(!controller.signal.aborted)setArticlesState('error')})
+  if(needed.includes('events'))readCollection('events',controller.signal).then(rows=>{if(controller.signal.aborted)return;setEvents(rows.map(p=>({id:p.id,slug:p.slug,title:p.title,description:p.description||'',venue:p.venue||'',startsAt:p.starts_at,endsAt:p.ends_at,registrationOpen:!!p.registration_open})));setEventsState('ready')}).catch(()=>{if(!controller.signal.aborted)setEventsState('error')})
   return ()=>controller.abort()
- },[revision])
+ },[revision,route])
  return <Context.Provider value={{settings,settingsState,photos,catalogue,catalogueState,gallery,galleryState,whatsappCatalogueUrl:activeCatalogueUrl,pages,pagesState,farms,farmsState,articles,articlesState,events,eventsState,refresh}}>{children}</Context.Provider>
 }
 export const useSiteData=()=>useContext(Context)
@@ -164,5 +167,5 @@ export function SitePhoto({slot,className='',image,alt}:{slot?:string;className?
  const selected=slot?photos[slot]:undefined
  const url=image||selected?.url
  const [broken,setBroken]=useState<string>()
- return <div className={'site-photo '+className}>{url&&broken!==url?<img src={url} alt={image?alt:(selected?.alt||alt)} loading="lazy" onError={()=>setBroken(url)}/>:<span className="photo-unavailable">Photo coming soon</span>}</div>
+ return <div className={'site-photo '+className}>{url&&broken!==url?<ResponsiveImage src={url} alt={image?alt:(selected?.alt||alt)} loading="lazy" widths={/detail|feature|intro/.test(className)?contentWidths:cardWidths} sizes={/detail|feature|intro/.test(className)?contentSizes:cardSizes} onError={()=>setBroken(url)}/>:<span className="photo-unavailable">Photo coming soon</span>}</div>
 }

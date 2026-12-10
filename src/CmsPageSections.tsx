@@ -1,3 +1,4 @@
+import { ResponsiveImage } from './ResponsiveImage'
 import { useEffect } from 'react'
 import { BusinessLink as Link } from './BusinessLink'
 import { ArrowUpRight } from 'lucide-react'
@@ -43,7 +44,7 @@ export function CmsPageSections({pageKey}:{pageKey:string}) {
  if(!page?.sections.length)return null
  return <div className="cms-page-sections">{page.sections.map(section=>{
   const background='cms-section--'+section.background
-  const image=section.image?<img className="cms-section-image" src={section.image} alt={section.heading||section.eyebrow||'Page photograph'} loading="lazy"/>:null
+  const image=section.image?<ResponsiveImage className="cms-section-image" src={section.image} alt={section.heading||section.eyebrow||'Page photograph'} loading="lazy"/>:null
   const bullets=section.bullets.split('\n').map(x=>x.trim()).filter(Boolean)
   if(['cards','accordion','centered'].includes(section.sectionType))return <section className={'cms-section cms-layout-'+section.sectionType+' '+background} key={section.id}><div className="cms-section-inner"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/>{image}{bullets.length>0&&(section.sectionType==='accordion'?<div className="cms-accordion">{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <details key={i}><summary>{separator>=0?item.slice(0,separator):item}</summary>{separator>=0&&<p>{item.slice(separator+3)}</p>}</details>})}</div>:<ul className={section.sectionType==='cards'?'cms-card-grid':'cms-section-list'}>{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <li key={i}>{section.sectionType==='cards'&&separator>=0?<><strong>{item.slice(0,separator)}</strong><span>{item.slice(separator+3)}</span></>:item}</li>})}</ul>)}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></section>
   if(section.sectionType==='cta')return <section className={'cms-section cms-section-cta '+background} key={section.id}><div className="cms-section-inner"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/><SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></section>

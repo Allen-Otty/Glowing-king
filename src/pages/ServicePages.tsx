@@ -1,3 +1,5 @@
+import { ResponsiveImage } from '../ResponsiveImage'
+import { heroWidths, heroSizes, cardWidths, cardSizes } from '../imageDelivery'
 import { useState } from 'react'
 import { BusinessLink as Link } from '../BusinessLink'
 import { ArrowUpRight, CheckCircle2 } from 'lucide-react'
@@ -7,7 +9,7 @@ import { CmsPageMeta, CmsPageSections } from '../CmsPageSections'
 
 function Intro({tag,title,desc,pageKey}:{tag:string,title:string,desc:string,pageKey?:string}) {
   const page=usePage(pageKey||'')
-  return <>{pageKey&&<CmsPageMeta pageKey={pageKey}/>}<section className="page-intro"><span className="eyebrow">{page?.heroTag||tag}</span><h1>{page?.title||title}</h1><p>{page?.description||desc}</p>{page?.heroImage&&<img className="cms-page-hero-image" src={page.heroImage} alt="" loading="lazy"/>}</section></>
+  return <>{pageKey&&<CmsPageMeta pageKey={pageKey}/>}<section className="page-intro"><span className="eyebrow">{page?.heroTag||tag}</span><h1>{page?.title||title}</h1><p>{page?.description||desc}</p>{page?.heroImage&&<ResponsiveImage className="cms-page-hero-image" src={page.heroImage} alt="" loading="eager" fetchPriority="high" widths={heroWidths} sizes={heroSizes}/>}</section></>
 }
 const content = {
  livestock: {tag:'LIVESTOCK',title:'Quality livestock genetics.',desc:'Elfarm raises pigs, indigenous poultry, dairy goats and rabbits, with an emphasis on quality breeding genetics and commercially viable farm enterprises.',icon:'🐐',points:['Piggery unit','Indigenous poultry unit','Dairy goat unit','Rabbit unit','Enquiries about breeding stock, availability and practical husbandry support']},
@@ -32,7 +34,7 @@ export function Gallery() {
  
  const categories=['All',...new Set(gallery.map(g=>g.category))]
  const items=gallery.filter(g=>category==='All'||g.category===category)
- return <><Intro pageKey="gallery" tag="GALLERY" title="A closer look at agriculture in action." desc="Explore photographs published by Elfarm Agro Ventures."/>{page?.useCmsLayout&&<CmsPageSections pageKey="gallery"/>}<section className="section gallery-section">{galleryState==='loading'&&<p role="status">Loading gallery…</p>}{galleryState==='error'&&<p role="alert">Gallery temporarily unavailable.</p>}{(galleryState==='static'||(galleryState==='ready'&&!gallery.length))&&<p>Farm photographs will appear here when published.</p>}{gallery.length>0&&<><div className="filters gallery-filters">{categories.map(c=><button key={c} className={category===c?'active':''} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="gallery-grid">{items.map((g,i)=><figure key={g.id}><img src={g.url} alt={g.alt} loading="lazy"/><figcaption><span>{i+1}</span><b>{g.title}</b></figcaption></figure>)}</div></>}</section></>
+ return <><Intro pageKey="gallery" tag="GALLERY" title="A closer look at agriculture in action." desc="Explore photographs published by Elfarm Agro Ventures."/>{page?.useCmsLayout&&<CmsPageSections pageKey="gallery"/>}<section className="section gallery-section">{galleryState==='loading'&&<p role="status">Loading gallery…</p>}{galleryState==='error'&&<p role="alert">Gallery temporarily unavailable.</p>}{(galleryState==='static'||(galleryState==='ready'&&!gallery.length))&&<p>Farm photographs will appear here when published.</p>}{gallery.length>0&&<><div className="filters gallery-filters">{categories.map(c=><button key={c} className={category===c?'active':''} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="gallery-grid">{items.map((g,i)=><figure key={g.id}><ResponsiveImage src={g.url} alt={g.alt} loading="lazy" widths={cardWidths} sizes={cardSizes}/><figcaption><span>{i+1}</span><b>{g.title}</b></figcaption></figure>)}</div></>}</section></>
 }
 export function Events() {
  const page=usePage('events')
