@@ -484,3 +484,50 @@ class WebsiteSettingsTests(APITestCase):
         self.assertEqual(record.business_name, "Ellfarm Updated")
         self.assertEqual(SitePage.objects.get(slug="home").title, title)
         self.assertEqual(WebsiteSettings.objects.count(), 1)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class StudioTests(APITestCase):
+    def test_public_read_only_and_default_preserves_existing_design(self):
+        from .models import WebsiteSettings
+        record = WebsiteSettings.objects.get(pk=1)
+        self.assertEqual(record.design_tokens, {})
+        response = self.client.get("/api/v1/design/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["heading_font"], "Playfair Display")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.client.post("/api/v1/design/", {}).status_code, 405)
+
+    def test_authorized_publish_and_reset_preserve_business_data(self):
+        from .models import WebsiteSettings
+        from .studio import DEFAULTS
+        user = get_user_model().objects.create_superuser(username="studio-owner", password="test-password")
+        self.client.force_login(user)
+        url = "/django-admin/studio/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        record = WebsiteSettings.objects.get(pk=1)
+        number = record.whatsapp_number
+        title = SitePage.objects.get(slug="home").title
+        data = dict(DEFAULTS, heading_font="Georgia", body_size=18, card_columns=4)
+        self.assertEqual(self.client.post(url, data, format="multipart").status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.design_tokens["heading_font"], "Georgia")
+        self.assertEqual(record.whatsapp_number, number)
+        self.assertEqual(SitePage.objects.get(slug="home").title, title)
+        self.assertEqual(self.client.get("/api/v1/design/").json()["body_size"], 18)
+        self.assertEqual(self.client.post(url, {"action": "reset"}, format="multipart").status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.design_tokens, {})
+
+    def test_staff_without_permission_cannot_publish(self):
+        from .studio import DEFAULTS
+        user = get_user_model().objects.create_user(username="limited", password="test-password", is_staff=True)
+        self.client.force_login(user)
+        self.assertEqual(self.client.post("/django-admin/studio/", DEFAULTS, format="multipart").status_code, 403)
+
+    def test_invalid_tokens_are_rejected(self):
+        from .studio import DEFAULTS, DesignForm
+        form = DesignForm(dict(DEFAULTS, heading_font="url(evil)", card_columns=99))
+        self.assertFalse(form.is_valid())
+        self.assertIn("heading_font", form.errors)
+        self.assertIn("card_columns", form.errors)

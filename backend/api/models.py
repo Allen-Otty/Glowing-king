@@ -334,6 +334,7 @@ class WebsiteSettings(TimeStampedModel):
     footer_text = models.CharField(max_length=250, default="Growing with farmers.", blank=True)
     show_gallery_nav = models.BooleanField(default=False)
     show_events_nav = models.BooleanField(default=False)
+    design_tokens = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Website settings"

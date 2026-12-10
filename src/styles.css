@@ -125,3 +125,16 @@
 @media(max-width:680px){.brand-logo{width:85px;height:38px}}
 
 .skip-link{position:fixed;top:8px;left:8px;z-index:100;padding:12px 18px;background:#fff;color:#173e29;transform:translateY(-160%);border:2px solid currentColor}.skip-link:focus{transform:none}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #24664a;outline-offset:4px}.footer a:focus-visible,.hero a:focus-visible{outline-color:#fff}.menu-btn{min-width:44px;min-height:44px}.route-loading{min-height:40vh;padding:48px 6%}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Studio appearance only activates after a design is published. */
+:root[data-studio]{font-family:var(--studio-body-font);font-size:var(--studio-body-size);line-height:var(--studio-line-height)}
+:root[data-studio] h1,:root[data-studio] h2,:root[data-studio] h3{font-family:var(--studio-heading-font);font-weight:var(--studio-heading-weight)}
+:root[data-studio] main p,:root[data-studio] main li{font-size:var(--studio-body-size);line-height:var(--studio-line-height)}
+:root[data-studio] .section,:root[data-studio] .cms-section{padding-block:var(--studio-section-spacing)}
+:root[data-studio] .cms-section-inner{max-width:var(--studio-content-width)}
+:root[data-studio] .button,:root[data-studio] .cms-card-grid>li,:root[data-studio] .unit-card,:root[data-studio] .service-card,:root[data-studio] .cms-section-image{border-radius:var(--studio-radius)}
+@media(min-width:1001px){:root[data-studio] .service-grid,:root[data-studio] .unit-grid,:root[data-studio] .cms-card-grid,:root[data-studio] .gallery-grid{grid-template-columns:repeat(var(--studio-card-columns),minmax(0,1fr))}}
+:root[data-studio][data-studio-theme="modern"] .cms-section--light{background:#fff}
+:root[data-studio][data-studio-theme="editorial"] .cms-section--light{background:#faf4e9}
+:root[data-studio][data-studio-theme="compact"] .cms-section--light{background:#eef2e8}
+@media(max-width:680px){:root[data-studio] .section,:root[data-studio] .cms-section{padding-block:var(--studio-mobile-spacing)}}
