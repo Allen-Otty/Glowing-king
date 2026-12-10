@@ -20,25 +20,8 @@ function SectionButton({label,url,dark=false}:{label:string;url:string;dark?:boo
  return href.startsWith('/')?<Link className={className} to={href}>{label} <ArrowUpRight size={16}/></Link>:<a className={className} href={href} target="_blank" rel="noopener noreferrer">{label} <ArrowUpRight size={16}/></a>
 }
 function Copy({value}:{value:string}) {return <>{value.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p key={i}>{paragraph}</p>)}</>}
-export function CmsPageMeta({pageKey}:{pageKey:string}) {
- const page=usePage(pageKey)
- useEffect(()=>{
-  if(!page)return
-  const previousTitle=document.title
-  document.title=page.seoTitle||page.title||previousTitle
-  let meta=document.querySelector('meta[name="description"]') as HTMLMetaElement|null
-  const created=!meta
-  if(!meta){meta=document.createElement('meta');meta.name='description';document.head.appendChild(meta)}
-  const previousDescription=meta.content
-  if(page.seoDescription)meta.content=page.seoDescription
-  return ()=>{
-   document.title=previousTitle
-   if(created)meta?.remove()
-   else if(meta)meta.content=previousDescription
-  }
- },[page])
- return null
-}
+// Metadata is managed centrally by WebsiteBranding to avoid competing effects.
+export function CmsPageMeta(_props:{pageKey:string}) {return null}
 export function CmsPageSections({pageKey}:{pageKey:string}) {
  const page=usePage(pageKey)
  if(!page?.sections.length)return null
