@@ -165,3 +165,29 @@ class PageSectionAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
     list_filter = ("page", "section_type", "background", "is_published")
     search_fields = ("heading", "eyebrow", "body", "page__name")
     ordering = ("page__name", "sort_order")
+
+
+from .models import WebsiteSettings
+from .media import WebsiteSettingsForm
+
+@admin.register(WebsiteSettings)
+class WebsiteSettingsAdmin(MediaSaveAdminMixin, admin.ModelAdmin):
+    form = WebsiteSettingsForm
+    list_display = ("business_name", "whatsapp_number", "updated_at")
+    readonly_fields = ("updated_at",)
+    save_on_top = True
+    fieldsets = (
+        ("Brand identity", {"fields": ("business_name", "tagline", "logo", "dark_logo", "favicon")}),
+        ("WhatsApp Business", {"fields": ("whatsapp_number", "catalogue_url", "whatsapp_message", "whatsapp_contact", "whatsapp_catalogue", "floating_whatsapp")}),
+        ("Contact and location", {"fields": ("secondary_phone", "email", "address", "maps_url", "opening_hours")}),
+        ("Social media", {"fields": ("facebook", "instagram", "tiktok", "linkedin", "youtube")}),
+        ("Brand colours", {"fields": ("primary_color", "secondary_color", "accent_color", "background_color")}),
+        ("Search and sharing", {"fields": ("seo_title", "seo_description", "social_image")}),
+        ("Website preferences", {"fields": ("footer_text", "show_gallery_nav", "show_events_nav", "updated_at")}),
+    )
+
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and not WebsiteSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
