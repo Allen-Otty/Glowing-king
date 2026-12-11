@@ -8,6 +8,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 from django.utils.cache import add_never_cache_headers
 from .models import WebsiteSettings
+from .studio_fonts import font_families
 
 CHOICES = {"heading_font":["Playfair Display","DM Sans","Georgia","Arial","Verdana"],"body_font":["DM Sans","Arial","Georgia","Verdana","Playfair Display"],"theme":["classic","modern","editorial","compact"],"heading_weight":[400,500,600,700],"body_size":[14,16,18,20],"section_spacing":[48,64,80,105,128],"mobile_spacing":[32,48,68,80],"content_width":[960,1120,1280,1440],"card_columns":[2,3,4],"corner_radius":[0,4,8,12,20,28],"line_height":[1.4,1.6,1.8]}
 for key in ("heading_font","body_font"):
@@ -21,9 +22,16 @@ class DesignForm(forms.Form):
         locals()[key] = forms.TypedChoiceField(choices=[(value, str(value)) for value in options], coerce=type(DEFAULTS[key]), initial=DEFAULTS[key])
     del key, options
 
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        custom=font_families()
+        for key in ('heading_font','body_font'):
+            self.fields[key].choices=[(v,v) for v in CHOICES[key]+custom]
+
 def design_values(record):
     stored = record.design_tokens if record and isinstance(record.design_tokens, dict) else {}
-    return {key: stored.get(key) if type(stored.get(key)) is type(DEFAULTS[key]) and stored.get(key) in options else DEFAULTS[key] for key, options in CHOICES.items()}
+    custom=font_families()
+    return {key: stored.get(key) if type(stored.get(key)) is type(DEFAULTS[key]) and stored.get(key) in (options+custom if key in ("heading_font","body_font") else options) else DEFAULTS[key] for key, options in CHOICES.items()}
 
 @require_http_methods(["GET"])
 def public_design(request):
