@@ -337,6 +337,7 @@ class WebsiteSettings(TimeStampedModel):
     show_gallery_nav = models.BooleanField(default=False)
     show_events_nav = models.BooleanField(default=False)
     design_tokens = models.JSONField(default=dict, blank=True, editable=False)
+    global_components = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Website settings"
@@ -375,3 +376,15 @@ class WebsiteSettings(TimeStampedModel):
                 errors[field] = "Use https://wa.me/c/ followed by your configured WhatsApp number." if field == "catalogue_url" else "Enter a secure HTTPS link without credentials."
         if errors:
             raise ValidationError(errors)
+
+
+class SectionTemplate(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    rows = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
