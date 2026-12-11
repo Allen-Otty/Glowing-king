@@ -22,6 +22,25 @@ function SectionButton({label,url,dark=false,style}:{label:string;url:string;dar
  return href.startsWith('/')?<Link className={className} style={style} to={href}>{label} <ArrowUpRight size={16}/></Link>:<a className={className} style={style} href={href} target="_blank" rel="noopener noreferrer">{label} <ArrowUpRight size={16}/></a>
 }
 function Copy({value,style}:{value:string;style?:CSSProperties}) {return <>{value.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p className="studio-element studio-body" style={style} key={i}>{paragraph}</p>)}</>}
+type TreeNode={id:string;kind:string;text:string;url:string;styles:unknown;children:TreeNode[]}
+function Tree({items,image,dark,depth=1}:{items:unknown;image?:string;dark:boolean;depth?:number}){
+ if(!Array.isArray(items)||depth>6)return null
+ return <>{items.slice(0,80).map((raw:TreeNode,index:number)=>{
+  if(!raw||typeof raw!=='object')return null
+  const style=elementStyle({elements:{container:raw.styles}},'container')
+  const text=typeof raw.text==='string'?raw.text:''
+  const key=String(raw.id||index)
+  switch(raw.kind){
+   case 'container':return <div key={key} className="studio-element studio-tree-container" style={style}><Tree items={raw.children} image={image} dark={dark} depth={depth+1}/></div>
+   case 'heading':return <h2 key={key} className="studio-element" style={style}>{text}</h2>
+   case 'body':return <div key={key} className="studio-element studio-tree-text" style={style}>{text}</div>
+   case 'button':return <SectionButton key={key} label={text} url={typeof raw.url==='string'?raw.url:''} dark={dark} style={style}/>
+   case 'image':return image?<ResponsiveImage key={key} className="studio-element studio-tree-image" src={image} alt={text} loading="lazy" style={style}/>:null
+   case 'divider':return <hr key={key} className="studio-element" style={style}/>
+   default:return null
+  }
+ })}</>
+}
 // Metadata is managed centrally by WebsiteBranding to avoid competing effects.
 export function CmsPageMeta(_props:{pageKey:string}) {return null}
 export function CmsPageSections({pageKey}:{pageKey:string}) {
@@ -31,6 +50,8 @@ export function CmsPageSections({pageKey}:{pageKey:string}) {
   const style=sectionStyle(section.appearance)
   const el=(name:string)=>elementStyle(section.appearance,name)
   const background='cms-section--'+section.background
+  const tree=(section.appearance as {tree?:unknown}|undefined)?.tree
+  if(Array.isArray(tree))return <section className={'cms-section '+background} key={section.id} style={style}><div className="cms-section-inner studio-element studio-container" style={el('container')}><Tree items={tree} image={section.image} dark={section.background==='dark'}/></div></section>
   const photo=section.image?<ResponsiveImage className="cms-section-image" src={section.image} alt={section.heading||section.eyebrow||'Page photograph'} loading="lazy"/>:null
   const image=photo&&Object.keys(el("image")).length?<div className="studio-element studio-image-wrap" style={el("image")}>{photo}</div>:photo
   const bullets=section.bullets.split('\n').map(x=>x.trim()).filter(Boolean)

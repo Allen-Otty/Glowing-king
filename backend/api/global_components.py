@@ -1,3 +1,5 @@
+import json
+from django.http import JsonResponse
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -86,7 +88,34 @@ def templates_editor(request):
     if not permitted(request) or not request.user.has_perm("api.view_sectiontemplate"):
         raise PermissionDenied
     error=""
-    if request.method=="POST":
+    if request.method=="GET" and request.GET.get("export"):
+        item=get_object_or_404(SectionTemplate,pk=request.GET["export"])
+        response=JsonResponse({"format":"ellfarm-template","version":1,"name":item.name,"rows":validate_rows(item.rows,set(),{""})})
+        response["Content-Disposition"]="attachment; filename=ellfarm-template.json"
+        return response
+    if request.method=="POST" and request.POST.get("action")=="import":
+        if not request.user.has_perm("api.add_sectiontemplate"):
+            raise PermissionDenied
+        try:
+            upload=request.FILES.get("template_file")
+            if not upload or upload.size>1000000:
+                raise ValidationError("Choose a native JSON template under 1 MB.")
+            data=json.loads(upload.read().decode("utf-8"))
+            if not isinstance(data,dict) or data.get("format")!="ellfarm-template" or type(data.get("version")) is not int or data["version"]!=1:
+                raise ValidationError("Unsupported template format.")
+            name=data.get("name")
+            if not isinstance(name,str) or not name.strip() or len(name)>120:
+                raise ValidationError("Invalid template name.")
+            rows=validate_rows(data.get("rows"),set(),{""})
+            if not rows:
+                raise ValidationError("Template must contain sections.")
+            item,created=SectionTemplate.objects.get_or_create(name=name.strip(),defaults={"rows":rows})
+            if not created:
+                raise ValidationError("A template with this name already exists.")
+            return redirect("ellfarm_templates")
+        except (ValidationError,ValueError,TypeError,RecursionError) as exc:
+            error=str(exc)
+    elif request.method=="POST":
         action=request.POST.get("action")
         try:
             with transaction.atomic():

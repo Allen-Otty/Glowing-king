@@ -10,6 +10,8 @@ from django.utils.cache import add_never_cache_headers
 from .models import WebsiteSettings
 
 CHOICES = {"heading_font":["Playfair Display","DM Sans","Georgia","Arial","Verdana"],"body_font":["DM Sans","Arial","Georgia","Verdana","Playfair Display"],"theme":["classic","modern","editorial","compact"],"heading_weight":[400,500,600,700],"body_size":[14,16,18,20],"section_spacing":[48,64,80,105,128],"mobile_spacing":[32,48,68,80],"content_width":[960,1120,1280,1440],"card_columns":[2,3,4],"corner_radius":[0,4,8,12,20,28],"line_height":[1.4,1.6,1.8]}
+for key in ("heading_font","body_font"):
+    CHOICES[key].extend(["Inter","Poppins","Montserrat","Manrope","Lora","Roboto","Open Sans","Nunito","Lato","Work Sans","Oswald","Raleway","Libre Baskerville","Cormorant Garamond"])
 DEFAULTS = {"heading_font":"Playfair Display","body_font":"DM Sans","theme":"classic","heading_weight":500,"body_size":16,"section_spacing":105,"mobile_spacing":68,"content_width":1120,"card_columns":3,"corner_radius":0,"line_height":1.6}
 BLOCK_TYPES = ("text", "image_text", "feature_list", "callout", "cta", "cards", "accordion", "centered")
 MODULES = (("WhatsApp Business", "Website settings"), ("Catalogue", "Products"), ("Events", "Events"), ("Knowledge Centre", "Articles"), ("Media library", "Gallery items"))

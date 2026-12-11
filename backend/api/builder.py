@@ -10,6 +10,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
+from .layout_tree import validate_tree
 from .element_styles import element_styles, ELEMENTS, DEVICES, NUMERIC, COLORS, CHOICES
 from .models import SitePage, PageSection, GalleryItem, PageRevision, ScheduledPageRelease
 
@@ -23,6 +24,11 @@ def appearance(raw):
     if "elements" in raw:
         try:
             result["elements"]=element_styles(raw["elements"])
+        except ValidationError:
+            pass
+    if "tree" in raw:
+        try:
+            result["tree"]=validate_tree(raw["tree"])
         except ValidationError:
             pass
     return result
