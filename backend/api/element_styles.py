@@ -29,7 +29,7 @@ def element_styles(raw):
                 elif key in COLORS:
                     valid=isinstance(value,str) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}",value))
                 elif key in CHOICES:
-                    valid=isinstance(value,str) and value in CHOICES[key]
+                    valid=isinstance(value,str) and (value in CHOICES[key] or (key=="font" and bool(re.fullmatch(r"Custom [A-Za-z0-9 ]{1,50}",value))))
                 else:
                     valid=False
                 if not valid:
