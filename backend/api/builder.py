@@ -1,5 +1,8 @@
 import hashlib
 import json
+from datetime import timedelta
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from urllib.parse import urlsplit
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -7,7 +10,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
-from .models import SitePage, PageSection, GalleryItem, PageRevision
+from .models import SitePage, PageSection, GalleryItem, PageRevision, ScheduledPageRelease
 
 FIELDS = ("section_type", "eyebrow", "heading", "body", "bullets", "image_position", "button_label", "button_url", "background")
 LIMITS = {"eyebrow":120,"heading":240,"body":20000,"bullets":12000,"button_label":80,"button_url":500}
@@ -70,6 +73,30 @@ def draft_token(page):
 def record_revision(page, rows, layout, user, action):
     PageRevision.objects.create(page=page, rows=rows, use_cms_layout=layout, actor=user.get_username()[:150], action=action)
 
+def can_publish(user):
+    return user.has_perm("api.publish_studio_page")
+
+def publish_rows(page,current,rows,layout,user):
+    if not can_publish(user):
+        raise PermissionDenied
+    record_revision(page,current,page.use_cms_layout,user,"before_publish")
+    retained={r["id"] for r in rows if r["id"] is not None}
+    removed={r["id"] for r in current}-retained
+    if removed and not user.has_perm("api.delete_pagesection"):
+        raise PermissionDenied
+    page.sections.filter(pk__in=removed).update(is_published=False)
+    for i,row in enumerate(rows):
+        values={k:v for k,v in row.items() if k!="id"}
+        values["sort_order"]=i*10
+        if row["id"] is None:
+            PageSection.objects.create(page=page,**values)
+        else:
+            page.sections.filter(pk=row["id"]).update(**values)
+    page.use_cms_layout=layout
+    page.builder_draft={}
+    page.save(update_fields=["use_cms_layout","builder_draft","updated_at"])
+    record_revision(page,snapshot(page),page.use_cms_layout,user,"published")
+
 def permitted(request):
     return all(request.user.has_perm("api."+p) for p in ("change_sitepage","change_pagesection","add_pagesection"))
 
@@ -87,12 +114,12 @@ def builder(request, page_id=None):
         media=media_library(page)
         state=page.builder_draft or {"rows":rows,"revision":revision(rows,page.use_cms_layout),"use_cms_layout":page.use_cms_layout}
         state={**state,"draft_token":draft_token(page)}
-        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices),"revisions":page.studio_revisions.all()[:50]})
+        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices),"revisions":page.studio_revisions.all()[:50],"can_publish":can_publish(request.user),"scheduled":page.scheduled_releases.filter(status="pending").order_by("due_at")})
     try:
         if len(request.body)>2000000:
             return JsonResponse({"error":"Draft too large"},status=413)
         data=json.loads(request.body)
-        if not isinstance(data,dict) or data.get("action") not in ("save","publish","discard","restore"):
+        if not isinstance(data,dict) or data.get("action") not in ("save","publish","discard","restore","submit_review","schedule","cancel_schedule"):
             raise ValidationError("Invalid action.")
         with transaction.atomic():
             page=SitePage.objects.select_for_update().get(pk=page_id)
@@ -100,6 +127,14 @@ def builder(request, page_id=None):
             current=snapshot(page)
             if data.get("draft_token")!=draft_token(page):
                 return JsonResponse({"error":"Another editor changed the draft. Reload before saving."},status=409)
+            if data["action"] in ("publish","schedule","cancel_schedule") and not can_publish(request.user):
+                raise PermissionDenied
+            if data["action"]=="cancel_schedule":
+                release=get_object_or_404(ScheduledPageRelease,page=page,pk=data.get("restore_id"),status="pending")
+                release.status="cancelled"
+                release.save(update_fields=["status"])
+                record_revision(page,current,page.use_cms_layout,request.user,"cancel_schedule")
+                return JsonResponse({"ok":True,"draft_token":draft_token(page)})
             if data.get("action")=="restore":
                 saved=get_object_or_404(PageRevision,page=page,pk=data.get("restore_id"))
                 ids={r["id"] for r in current}
@@ -119,29 +154,26 @@ def builder(request, page_id=None):
             rows=validate_rows(data.get("rows"),{r["id"] for r in current},{"",*media_library(page).keys()})
             if type(data.get("use_cms_layout")) is not bool:
                 raise ValidationError("Invalid layout option.")
-            if data["action"]=="publish" and data["use_cms_layout"] and not any(r["is_published"] for r in rows):
+            if data["action"] in ("publish","schedule","submit_review") and data["use_cms_layout"] and not any(r["is_published"] for r in rows):
                 raise ValidationError("Publish at least one visible section when CMS layout is enabled.")
-            if data["action"]=="save":
+            if data["action"] in ("save","submit_review","schedule"):
                 page.builder_draft={"rows":rows,"revision":revision(current,page.use_cms_layout),"use_cms_layout":data["use_cms_layout"]}
                 page.save(update_fields=["builder_draft"])
+                if data["action"]=="submit_review":
+                    record_revision(page,rows,data["use_cms_layout"],request.user,"submitted_review")
+                elif data["action"]=="schedule":
+                    due=parse_datetime(data.get("due_at",""))
+                    if not due or timezone.is_naive(due) or not timezone.now()<due<timezone.now()+timedelta(days=365):
+                        raise ValidationError("Choose a timezone-aware future date within one year.")
+                    retained={r["id"] for r in rows if r["id"] is not None}
+                    if {r["id"] for r in current}-retained and not request.user.has_perm("api.delete_pagesection"):
+                        raise PermissionDenied
+                    if page.scheduled_releases.filter(status="pending").exists():
+                        raise ValidationError("Cancel the existing scheduled release first.")
+                    ScheduledPageRelease.objects.create(page=page,rows=rows,use_cms_layout=data["use_cms_layout"],base_revision=revision(current,page.use_cms_layout),draft_revision=draft_token(page),actor=request.user,due_at=due)
+                    record_revision(page,rows,data["use_cms_layout"],request.user,"scheduled")
             else:
-                record_revision(page,current,page.use_cms_layout,request.user,"before_publish")
-                retained={r["id"] for r in rows if r["id"] is not None}
-                removed={r["id"] for r in current}-retained
-                if removed and not request.user.has_perm("api.delete_pagesection"):
-                    raise PermissionDenied
-                page.sections.filter(pk__in=removed).update(is_published=False)
-                for i,row in enumerate(rows):
-                    values={k:v for k,v in row.items() if k!="id"}
-                    values["sort_order"]=i*10
-                    if row["id"] is None:
-                        PageSection.objects.create(page=page,**values)
-                    else:
-                        page.sections.filter(pk=row["id"]).update(**values)
-                page.use_cms_layout=data["use_cms_layout"]
-                page.builder_draft={}
-                page.save(update_fields=["use_cms_layout","builder_draft","updated_at"])
-                record_revision(page,snapshot(page),page.use_cms_layout,request.user,"published")
+                publish_rows(page,current,rows,data["use_cms_layout"],request.user)
             return JsonResponse({"ok":True,"draft_token":draft_token(page)})
     except (ValidationError,ValueError,TypeError) as exc:
         return JsonResponse({"error":str(exc)},status=400)

@@ -680,3 +680,73 @@ class RevisionHistoryTests(APITestCase):
         other=SitePage.objects.create(slug="revision-other",name="Other")
         saved=PageRevision.objects.create(page=other,actor="owner",action="published")
         self.assertEqual(self.client.post(self.url,dict(self.payload,action="restore",restore_id=saved.pk),format="json").status_code,404)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class ScheduledPublishingTests(APITestCase):
+    def setUp(self):
+        from .builder import snapshot, revision, draft_token
+        from django.utils import timezone
+        from datetime import timedelta
+        self.page=SitePage.objects.create(slug="schedule-regression",name="Schedule",use_cms_layout=True)
+        self.section=PageSection.objects.create(page=self.page,heading="Original")
+        self.user=get_user_model().objects.create_superuser(username="schedule-owner",password="test-password")
+        self.client.force_login(self.user)
+        self.url=f"/django-admin/studio/builder/{self.page.pk}/"
+        rows=snapshot(self.page)
+        self.payload={"action":"schedule","rows":[dict(rows[0],heading="Scheduled")],"revision":revision(rows,True),"draft_token":draft_token(self.page),"use_cms_layout":True,"due_at":(timezone.now()+timedelta(hours=1)).isoformat()}
+
+    def schedule(self):
+        response=self.client.post(self.url,self.payload,format="json")
+        self.assertEqual(response.status_code,200,response.content)
+        return self.page.scheduled_releases.get()
+
+    def make_due(self,release):
+        from django.utils import timezone
+        from datetime import timedelta
+        release.due_at=timezone.now()-timedelta(seconds=1)
+        release.save(update_fields=["due_at"])
+
+    def test_due_release_publishes_once(self):
+        from .management.commands.publish_due_pages import execute_release
+        release=self.schedule()
+        self.assertFalse(execute_release(release.pk))
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading,"Original")
+        self.make_due(release)
+        self.assertTrue(execute_release(release.pk))
+        self.assertFalse(execute_release(release.pk))
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading,"Scheduled")
+
+    def test_changed_draft_blocks_release(self):
+        from .management.commands.publish_due_pages import execute_release
+        release=self.schedule()
+        self.make_due(release)
+        self.page.refresh_from_db()
+        self.page.builder_draft={}
+        self.page.save(update_fields=["builder_draft"])
+        self.assertFalse(execute_release(release.pk))
+        release.refresh_from_db()
+        self.assertEqual(release.status,"blocked")
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading,"Original")
+
+    def test_revoked_authority_blocks_release(self):
+        from .management.commands.publish_due_pages import execute_release
+        release=self.schedule()
+        self.make_due(release)
+        self.user.is_active=False
+        self.user.save(update_fields=["is_active"])
+        self.assertFalse(execute_release(release.pk))
+        release.refresh_from_db()
+        self.assertEqual(release.status,"blocked")
+
+    def test_editor_can_submit_but_cannot_publish_or_schedule(self):
+        from django.contrib.auth.models import Permission
+        editor=get_user_model().objects.create_user(username="schedule-editor",password="test-password",is_staff=True)
+        editor.user_permissions.add(*Permission.objects.filter(content_type__app_label="api",codename__in=["change_sitepage","change_pagesection","add_pagesection"]))
+        self.client.force_login(editor)
+        self.assertEqual(self.client.post(self.url,self.payload,format="json").status_code,403)
+        self.assertEqual(self.client.post(self.url,dict(self.payload,action="publish"),format="json").status_code,403)
+        self.assertEqual(self.client.post(self.url,dict(self.payload,action="submit_review"),format="json").status_code,200)
