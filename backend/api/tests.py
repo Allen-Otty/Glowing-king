@@ -536,7 +536,7 @@ class StudioTests(APITestCase):
 @override_settings(SECURE_SSL_REDIRECT=False)
 class VisualBuilderTests(APITestCase):
     def setUp(self):
-        from .builder import snapshot, revision
+        from .builder import snapshot, revision, draft_token
         self.page = SitePage.objects.create(slug="builder-test", name="Builder test", title="Preserve title", seo_title="Preserve SEO", use_cms_layout=True)
         self.section = PageSection.objects.create(page=self.page, heading="Original", button_url="/contact")
         self.other = SitePage.objects.create(slug="builder-other", name="Other")
@@ -546,9 +546,13 @@ class VisualBuilderTests(APITestCase):
         self.url = f"/django-admin/studio/builder/{self.page.pk}/"
         self.rows = snapshot(self.page)
         self.token = revision(self.rows, True)
+        self.draft_token = draft_token(self.page)
 
     def submit(self, action, rows=None, token=None):
-        return self.client.post(self.url, {"action":action,"rows":self.rows if rows is None else rows,"revision":token or self.token,"use_cms_layout":True}, format="json")
+        response = self.client.post(self.url, {"action":action,"rows":self.rows if rows is None else rows,"revision":token or self.token,"draft_token":self.draft_token,"use_cms_layout":True}, format="json")
+        if response.status_code == 200:
+            self.draft_token = response.json()["draft_token"]
+        return response
 
     def test_draft_is_private_then_publish_preserves_existing_content(self):
         self.assertEqual(self.client.get(self.url).status_code, 200)
@@ -637,3 +641,42 @@ class GlobalComponentsTests(APITestCase):
         self.assertEqual(self.page.builder_draft["rows"][0]["id"],self.section.pk)
         self.assertEqual(self.page.title,"Original")
         self.assertEqual(self.section.heading,"Published")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class RevisionHistoryTests(APITestCase):
+    def setUp(self):
+        from .builder import snapshot, revision, draft_token
+        self.page=SitePage.objects.create(slug="revision-test",name="Revision test",use_cms_layout=True)
+        self.section=PageSection.objects.create(page=self.page,heading="Original")
+        self.user=get_user_model().objects.create_superuser(username="revision-owner",password="test-password")
+        self.client.force_login(self.user)
+        self.url=f"/django-admin/studio/builder/{self.page.pk}/"
+        self.rows=snapshot(self.page)
+        self.payload={"rows":self.rows,"revision":revision(self.rows,True),"draft_token":draft_token(self.page),"use_cms_layout":True}
+
+    def test_concurrent_draft_write_is_rejected(self):
+        first=self.client.post(self.url,dict(self.payload,action="save"),format="json")
+        self.assertEqual(first.status_code,200)
+        self.assertEqual(self.client.post(self.url,dict(self.payload,action="save"),format="json").status_code,409)
+
+    def test_publish_records_versions_and_restore_is_private(self):
+        from .builder import draft_token
+        from .models import PageRevision
+        rows=[dict(self.rows[0],heading="Updated")]
+        response=self.client.post(self.url,dict(self.payload,action="publish",rows=rows),format="json")
+        self.assertEqual(response.status_code,200)
+        prior=PageRevision.objects.get(page=self.page,action="before_publish")
+        self.assertEqual(prior.actor,"revision-owner")
+        self.page.refresh_from_db()
+        self.assertEqual(self.client.post(self.url,{"action":"restore","restore_id":prior.pk,"draft_token":draft_token(self.page)},format="json").status_code,200)
+        self.page.refresh_from_db()
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading,"Updated")
+        self.assertEqual(self.page.builder_draft["rows"][0]["heading"],"Original")
+
+    def test_restore_cannot_access_another_page_revision(self):
+        from .models import PageRevision
+        other=SitePage.objects.create(slug="revision-other",name="Other")
+        saved=PageRevision.objects.create(page=other,actor="owner",action="published")
+        self.assertEqual(self.client.post(self.url,dict(self.payload,action="restore",restore_id=saved.pk),format="json").status_code,404)

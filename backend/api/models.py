@@ -388,3 +388,15 @@ class SectionTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class PageRevision(models.Model):
+    page = models.ForeignKey(SitePage, on_delete=models.CASCADE, related_name="studio_revisions")
+    rows = models.JSONField(default=list)
+    use_cms_layout = models.BooleanField(default=False)
+    actor = models.CharField(max_length=150)
+    action = models.CharField(max_length=24)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
