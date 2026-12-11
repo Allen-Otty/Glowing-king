@@ -750,3 +750,54 @@ class ScheduledPublishingTests(APITestCase):
         self.assertEqual(self.client.post(self.url,self.payload,format="json").status_code,403)
         self.assertEqual(self.client.post(self.url,dict(self.payload,action="publish"),format="json").status_code,403)
         self.assertEqual(self.client.post(self.url,dict(self.payload,action="submit_review"),format="json").status_code,200)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class ElementEditorTests(APITestCase):
+    def setUp(self):
+        from .builder import snapshot, revision, draft_token
+        self.page=SitePage.objects.create(slug="element-editor",name="Elements",use_cms_layout=True,seo_title="Keep SEO")
+        self.section=PageSection.objects.create(page=self.page,heading="Original",button_label="Contact",button_url="/contact")
+        self.user=get_user_model().objects.create_superuser(username="element-owner",password="test-password")
+        self.client.force_login(self.user)
+        self.url=f"/django-admin/studio/builder/{self.page.pk}/"
+        self.rows=snapshot(self.page)
+        self.design={"elements":{"button":{"desktop":{"width":220,"height":52,"radius":8,"background":"#173e29","hoverBackground":"#578344"},"mobile":{"width":150}},"heading":{"desktop":{"fontSize":40}}}}
+        self.payload={"rows":self.rows,"revision":revision(self.rows,True),"draft_token":draft_token(self.page),"use_cms_layout":True}
+
+    def test_element_styles_survive_draft_publish_and_revision(self):
+        from .models import PageRevision
+        from .serializers import PageSectionSerializer
+        self.rows[0]["appearance"]=self.design
+        response=self.client.post(self.url,dict(self.payload,action="save"),format="json")
+        self.assertEqual(response.status_code,200,response.content)
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.appearance,{})
+        response=self.client.post(self.url,dict(self.payload,action="publish",draft_token=response.json()["draft_token"]),format="json")
+        self.assertEqual(response.status_code,200,response.content)
+        self.section.refresh_from_db()
+        self.page.refresh_from_db()
+        self.assertEqual(self.section.appearance,self.design)
+        self.assertEqual(PageSectionSerializer(self.section).data["appearance"],self.design)
+        self.assertEqual(self.section.button_url,"/contact")
+        self.assertEqual(self.page.seo_title,"Keep SEO")
+        self.assertEqual(PageRevision.objects.get(page=self.page,action="published").rows[0]["appearance"],self.design)
+
+    def test_invalid_element_properties_rejected(self):
+        for value in ({"button":{"desktop":{"background":"url(evil)"}}},{"button":{"desktop":{"width":True}}},{"button":{"mobile":{"height":9000}}},{"button":{"unknown":{"width":100}}},{"unknown":{"desktop":{"width":100}}}):
+            self.rows[0]["appearance"]={"elements":value}
+            self.assertEqual(self.client.post(self.url,dict(self.payload,action="save"),format="json").status_code,400)
+
+    def test_scheduled_element_styles_are_preserved(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .management.commands.publish_due_pages import execute_release
+        self.rows[0]["appearance"]=self.design
+        response=self.client.post(self.url,dict(self.payload,action="schedule",due_at=(timezone.now()+timedelta(hours=1)).isoformat()),format="json")
+        self.assertEqual(response.status_code,200,response.content)
+        release=self.page.scheduled_releases.get()
+        release.due_at=timezone.now()-timedelta(seconds=1)
+        release.save(update_fields=["due_at"])
+        self.assertTrue(execute_release(release.pk))
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.appearance,self.design)

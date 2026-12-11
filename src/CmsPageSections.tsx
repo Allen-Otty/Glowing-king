@@ -1,6 +1,7 @@
 import { sectionStyle } from './sectionAppearance'
 import { ResponsiveImage } from './ResponsiveImage'
-import { useEffect } from 'react'
+import type { CSSProperties } from 'react'
+import { elementStyle } from './elementAppearance'
 import { BusinessLink as Link } from './BusinessLink'
 import { ArrowUpRight } from 'lucide-react'
 import { usePage } from './siteData'
@@ -13,14 +14,14 @@ function safeHref(value:string):string|undefined {
  try {const url=new URL(target);if(url.protocol==='https:'&&!url.username&&!url.password)return target}catch{}
  return undefined
 }
-function SectionButton({label,url,dark=false}:{label:string;url:string;dark?:boolean}) {
+function SectionButton({label,url,dark=false,style}:{label:string;url:string;dark?:boolean;style?:CSSProperties}) {
  const href=safeHref(url)
  if(!label||!href)return null
- const className='button '+(dark?'button-light':'button-dark')
- if(href.startsWith('#'))return <a className={className} href={href}>{label} <ArrowUpRight size={16}/></a>
- return href.startsWith('/')?<Link className={className} to={href}>{label} <ArrowUpRight size={16}/></Link>:<a className={className} href={href} target="_blank" rel="noopener noreferrer">{label} <ArrowUpRight size={16}/></a>
+ const className='studio-element studio-button button '+(dark?'button-light':'button-dark')
+ if(href.startsWith('#'))return <a className={className} style={style} href={href}>{label} <ArrowUpRight size={16}/></a>
+ return href.startsWith('/')?<Link className={className} style={style} to={href}>{label} <ArrowUpRight size={16}/></Link>:<a className={className} style={style} href={href} target="_blank" rel="noopener noreferrer">{label} <ArrowUpRight size={16}/></a>
 }
-function Copy({value}:{value:string}) {return <>{value.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p key={i}>{paragraph}</p>)}</>}
+function Copy({value,style}:{value:string;style?:CSSProperties}) {return <>{value.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p className="studio-element studio-body" style={style} key={i}>{paragraph}</p>)}</>}
 // Metadata is managed centrally by WebsiteBranding to avoid competing effects.
 export function CmsPageMeta(_props:{pageKey:string}) {return null}
 export function CmsPageSections({pageKey}:{pageKey:string}) {
@@ -28,12 +29,14 @@ export function CmsPageSections({pageKey}:{pageKey:string}) {
  if(!page?.sections.length)return null
  return <div className="cms-page-sections">{page.sections.map(section=>{
   const style=sectionStyle(section.appearance)
+  const el=(name:string)=>elementStyle(section.appearance,name)
   const background='cms-section--'+section.background
-  const image=section.image?<ResponsiveImage className="cms-section-image" src={section.image} alt={section.heading||section.eyebrow||'Page photograph'} loading="lazy"/>:null
+  const photo=section.image?<ResponsiveImage className="cms-section-image" src={section.image} alt={section.heading||section.eyebrow||'Page photograph'} loading="lazy"/>:null
+  const image=photo&&Object.keys(el("image")).length?<div className="studio-element studio-image-wrap" style={el("image")}>{photo}</div>:photo
   const bullets=section.bullets.split('\n').map(x=>x.trim()).filter(Boolean)
-  if(['cards','accordion','centered'].includes(section.sectionType))return <section className={'cms-section cms-layout-'+section.sectionType+' '+background} key={section.id} style={style}><div className="cms-section-inner"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/>{image}{bullets.length>0&&(section.sectionType==='accordion'?<div className="cms-accordion">{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <details key={i}><summary>{separator>=0?item.slice(0,separator):item}</summary>{separator>=0&&<p>{item.slice(separator+3)}</p>}</details>})}</div>:<ul className={section.sectionType==='cards'?'cms-card-grid':'cms-section-list'}>{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <li key={i}>{section.sectionType==='cards'&&separator>=0?<><strong>{item.slice(0,separator)}</strong><span>{item.slice(separator+3)}</span></>:item}</li>})}</ul>)}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></section>
-  if(section.sectionType==='cta')return <section className={'cms-section cms-section-cta '+background} key={section.id} style={style}><div className="cms-section-inner"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/><SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></section>
-  if(section.sectionType==='image_text'&&image)return <section className={'cms-section cms-section-split '+background} key={section.id} style={style}><div className={'cms-section-inner '+(section.imagePosition==='right'?'image-right':'image-left')}>{image}<div className="cms-section-copy"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/>{bullets.length>0&&<ul className="detail-points">{bullets.map((item,i)=><li key={i}>{item}</li>)}</ul>}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></div></section>
-  return <section className={'cms-section '+(section.sectionType==='callout'?'cms-section-callout ':'')+(section.sectionType==='feature_list'?'cms-section-features ':'')+background} key={section.id} style={style}><div className="cms-section-inner"><span className="eyebrow">{section.eyebrow}</span><h2>{section.heading}</h2><Copy value={section.body}/>{bullets.length>0&&<ul className="cms-section-list">{bullets.map((item,i)=><li key={i}>{item}</li>)}</ul>}{image}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'}/></div></section>
+  if(['cards','accordion','centered'].includes(section.sectionType))return <section className={'cms-section cms-layout-'+section.sectionType+' '+background} key={section.id} style={style}><div className="cms-section-inner studio-element studio-container" style={el("container")}><span className="eyebrow studio-element" style={el("eyebrow")}>{section.eyebrow}</span><h2 className="studio-element" style={el("heading")}>{section.heading}</h2><Copy value={section.body} style={el("body")}/>{image}{bullets.length>0&&(section.sectionType==='accordion'?<div className="cms-accordion studio-element" style={el("columns")}>{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <details key={i}><summary>{separator>=0?item.slice(0,separator):item}</summary>{separator>=0&&<p>{item.slice(separator+3)}</p>}</details>})}</div>:<ul className={(section.sectionType==='cards'?'cms-card-grid':'cms-section-list')+' studio-element'} style={el("columns")}>{bullets.map((item,i)=>{const separator=item.indexOf(' | ');return <li key={i}>{section.sectionType==='cards'&&separator>=0?<><strong>{item.slice(0,separator)}</strong><span>{item.slice(separator+3)}</span></>:item}</li>})}</ul>)}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'} style={el("button")}/></div></section>
+  if(section.sectionType==='cta')return <section className={'cms-section cms-section-cta '+background} key={section.id} style={style}><div className="cms-section-inner studio-element studio-container" style={el("container")}><span className="eyebrow studio-element" style={el("eyebrow")}>{section.eyebrow}</span><h2 className="studio-element" style={el("heading")}>{section.heading}</h2><Copy value={section.body} style={el("body")}/><SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'} style={el("button")}/></div></section>
+  if(section.sectionType==='image_text'&&image)return <section className={'cms-section cms-section-split '+background} key={section.id} style={style}><div className={'cms-section-inner studio-element studio-container '+(section.imagePosition==='right'?'image-right':'image-left')} style={el('container')}>{image}<div className="cms-section-copy"><span className="eyebrow studio-element" style={el("eyebrow")}>{section.eyebrow}</span><h2 className="studio-element" style={el("heading")}>{section.heading}</h2><Copy value={section.body} style={el("body")}/>{bullets.length>0&&<ul className="detail-points studio-element" style={el("columns")}>{bullets.map((item,i)=><li key={i}>{item}</li>)}</ul>}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'} style={el("button")}/></div></div></section>
+  return <section className={'cms-section '+(section.sectionType==='callout'?'cms-section-callout ':'')+(section.sectionType==='feature_list'?'cms-section-features ':'')+background} key={section.id} style={style}><div className="cms-section-inner studio-element studio-container" style={el("container")}><span className="eyebrow studio-element" style={el("eyebrow")}>{section.eyebrow}</span><h2 className="studio-element" style={el("heading")}>{section.heading}</h2><Copy value={section.body} style={el("body")}/>{bullets.length>0&&<ul className="cms-section-list studio-element" style={el("columns")}>{bullets.map((item,i)=><li key={i}>{item}</li>)}</ul>}{image}<SectionButton label={section.buttonLabel} url={section.buttonUrl} dark={section.background==='dark'} style={el("button")}/></div></section>
  })}</div>
 }
