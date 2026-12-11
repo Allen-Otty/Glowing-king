@@ -25,7 +25,8 @@ def font_bytes(upload):
             if not {"head","maxp","cmap","name"}.issubset(font.keys()) or "SVG " in font or "fvar" in font:
                 raise ValueError("Unsupported font")
             for key in font.keys():
-                font[key]
+                if key!="GlyphOrder":
+                    font[key]
             if not font.getBestCmap() or font["maxp"].numGlyphs>12000:
                 raise ValueError("Invalid glyph table")
     except Exception as exc:
@@ -48,6 +49,9 @@ def font_css(request):
 
 @require_http_methods(["GET","HEAD"])
 def font_file(request,digest):
+    if not re.fullmatch(r"[0-9a-f]{64}",digest):
+        from django.http import Http404
+        raise Http404
     item=get_object_or_404(StudioFont,digest=digest)
     response=HttpResponse(bytes(item.data),content_type="font/woff2")
     response["Cache-Control"]="public, max-age=31536000, immutable"
