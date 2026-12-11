@@ -2,7 +2,7 @@ export const designChoices={"heading_font":["Playfair Display","DM Sans","Georgi
 export const designDefaults={"heading_font":"Playfair Display","body_font":"DM Sans","theme":"classic","heading_weight":500,"body_size":16,"section_spacing":105,"mobile_spacing":68,"content_width":1120,"card_columns":3,"corner_radius":0,"line_height":1.6} as const
 export function normalizeDesign(raw:unknown){
  const input=raw&&typeof raw==='object'?raw as Record<string,unknown>:{}
- return Object.fromEntries(Object.entries(designChoices).map(([key,options])=>[key,(options as readonly unknown[]).includes(input[key])?input[key]:designDefaults[key as keyof typeof designDefaults]])) as Record<keyof typeof designDefaults,string|number>
+ return Object.fromEntries(Object.entries(designChoices).map(([key,options])=>[key,((options as readonly unknown[]).includes(input[key])||((key==='heading_font'||key==='body_font')&&typeof input[key]==='string'&&/^Custom [A-Za-z0-9 ]{1,50}$/.test(String(input[key]))))?input[key]:designDefaults[key as keyof typeof designDefaults]])) as Record<keyof typeof designDefaults,string|number>
 }
 export function designVariables(raw:unknown){
  const d=normalizeDesign(raw)

@@ -7,6 +7,7 @@ from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from .models import WebsiteSettings, SitePage, SectionTemplate
+from .layout_tree import clear_tree_images
 from .builder import permitted, snapshot, revision, validate_rows, media_library
 
 ROUTES = [("/", "Home"), ("/about", "About"), ("/services", "Services"), ("/farms", "Farm units"), ("/livestock", "Livestock"), ("/horticulture", "Horticulture"), ("/animal-feeds", "Agricultural inputs"), ("/feed-production", "Feed production"), ("/farm-management", "Farm management"), ("/veterinary-support", "Veterinary support"), ("/extension", "Farmer education"), ("/shop", "Catalogue"), ("/knowledge", "Knowledge"), ("/contact", "Contact"), ("/gallery", "Gallery"), ("/events", "Events")]
@@ -83,6 +84,27 @@ PRESETS={
     "services": [preset("cards","Our services",bullets="Service | Description"),preset("cta","Get in touch",background="dark")],
     "story": [preset("image_text","Our story"),preset("callout","Our approach",background="light")],
 }
+def design_pack(heading,description,palette,font):
+    primary,accent,background=palette
+    hero=preset("centered",heading,description,background="light")
+    hero["appearance"]={"tree":[
+        {"id":"intro","kind":"container","styles":{"desktop":{"direction":"column","padding":48,"background":background,"gap":24},"mobile":{"padding":16}},"children":[
+            {"id":"title","kind":"heading","text":heading,"styles":{"desktop":{"font":font,"fontSize":48,"color":primary},"mobile":{"fontSize":28}}},
+            {"id":"description","kind":"body","text":description,"styles":{"desktop":{"fontSize":18,"color":primary}}},
+            {"id":"action","kind":"button","text":"Explore our services","url":"/services","styles":{"desktop":{"background":primary,"color":"#ffffff","radius":8,"padding":16,"hoverBackground":accent}}}
+        ]}
+    ]}
+    return [hero,preset("cards","What we offer",bullets="Our services | Discover our expertise\nOur farms | Explore our enterprises\nOur people | Meet our team"),preset("cta","Let's grow together",background="dark")]
+
+PRESETS.update({
+    "modern-agriculture":design_pack("Growing a better tomorrow","Integrated agriculture and practical solutions.",("#173e29","#578344","#e8f0e5"),"Manrope"),
+    "organic-premium":design_pack("Rooted in nature","Discover agriculture with care and purpose.",("#34432b","#786331","#f4efe4"),"Lora"),
+    "agritech-innovation":design_pack("Innovation in every field","Modern agricultural expertise and technology.",("#133c38","#286f60","#e6f1ef"),"Inter"),
+    "minimalist":design_pack("Agriculture, simplified","Explore our work and our commitment.",("#24362b","#536d58","#f6f7f3"),"DM Sans"),
+    "african-heritage":design_pack("Rooted in our communities","Growing local enterprise and opportunity.",("#523726","#8b5638","#f6e8d6"),"Cormorant Garamond"),
+    "corporate-enterprise":design_pack("Building agricultural value","Professional services for sustainable growth.",("#163a32","#356652","#edf2f0"),"Montserrat"),
+})
+
 @require_http_methods(["GET","POST"])
 def templates_editor(request):
     if not permitted(request) or not request.user.has_perm("api.view_sectiontemplate"):
@@ -130,6 +152,9 @@ def templates_editor(request):
                         raise ValidationError("Use a unique template name of 1–120 characters.")
                     # Reusable snapshots intentionally omit image references: media is selected on the destination page.
                     rows=[dict(row,id=None,image="") for row in current if row["is_published"]]
+                    for row in rows:
+                        if "tree" in row["appearance"]:
+                            row["appearance"]["tree"]=clear_tree_images(row["appearance"]["tree"])
                     rows=validate_rows(rows,set(),{""})
                     if not rows:
                         raise ValidationError("Choose a page with published sections.")
@@ -155,4 +180,4 @@ def templates_editor(request):
             return redirect("ellfarm_templates")
         except (ValidationError,ValueError,TypeError) as exc:
             error=str(exc)
-    return render(request,"admin/section_templates.html",{**admin.site.each_context(request),"title":"Template library","pages":SitePage.objects.all(),"presets":PRESETS.keys(),"templates":SectionTemplate.objects.all(),"error":error})
+    return render(request,"admin/section_templates.html",{**admin.site.each_context(request),"title":"Template library","pages":SitePage.objects.all(),"presets":PRESETS.keys(),"design_previews":[{"key":key,"heading":rows[0]["heading"],"description":rows[0]["body"],"background":rows[0]["appearance"]["tree"][0]["styles"]["desktop"]["background"],"font":rows[0]["appearance"]["tree"][0]["children"][0]["styles"]["desktop"]["font"],"color":rows[0]["appearance"]["tree"][0]["children"][0]["styles"]["desktop"]["color"]} for key,rows in PRESETS.items() if "tree" in rows[0]["appearance"]],"templates":SectionTemplate.objects.all(),"error":error})

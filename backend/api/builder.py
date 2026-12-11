@@ -10,7 +10,8 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
-from .layout_tree import validate_tree
+from .layout_tree import validate_tree, tree_images
+from .studio_fonts import font_families
 from .element_styles import element_styles, ELEMENTS, DEVICES, NUMERIC, COLORS, CHOICES
 from .models import SitePage, PageSection, GalleryItem, PageRevision, ScheduledPageRelease
 
@@ -74,6 +75,8 @@ def validate_rows(rows, originals, media):
         clean["appearance"]=appearance(raw)
         if not isinstance(raw,dict) or len(clean["appearance"])!=len(raw):
             raise ValidationError("Invalid appearance settings.")
+        if any(name not in media for name in tree_images(clean["appearance"].get("tree",[]))):
+            raise ValidationError("Choose existing CMS photographs for all image components.")
         if type(row.get("is_published",True)) is not bool:
             raise ValidationError("Invalid visibility.")
         clean["is_published"]=row.get("is_published",True)
@@ -127,7 +130,7 @@ def builder(request, page_id=None):
         media=media_library(page)
         state=page.builder_draft or {"rows":rows,"revision":revision(rows,page.use_cms_layout),"use_cms_layout":page.use_cms_layout}
         state={**state,"draft_token":draft_token(page)}
-        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices),"element_schema":{"elements":ELEMENTS,"devices":DEVICES,"numeric":NUMERIC,"colors":COLORS,"choices":CHOICES},"revisions":page.studio_revisions.all()[:50],"can_publish":can_publish(request.user),"scheduled":page.scheduled_releases.filter(status="pending").order_by("due_at")})
+        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices),"element_schema":{"elements":ELEMENTS,"devices":DEVICES,"numeric":NUMERIC,"colors":COLORS,"choices":{**CHOICES,"font":CHOICES["font"]+font_families()}},"revisions":page.studio_revisions.all()[:50],"can_publish":can_publish(request.user),"scheduled":page.scheduled_releases.filter(status="pending").order_by("due_at")})
     try:
         if len(request.body)>2000000:
             return JsonResponse({"error":"Draft too large"},status=413)

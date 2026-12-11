@@ -72,6 +72,7 @@ function WebsiteBranding(){
  const {settings,pages,farms,articles,farmsState,articlesState}=useSiteData();const location=useLocation()
  useEffect(()=>{
   const root=document.documentElement
+  if(!document.getElementById('studio-custom-fonts')){const link=document.createElement('link');link.id='studio-custom-fonts';link.rel='stylesheet';link.href='https://glowing-king.onrender.com/api/v1/fonts.css';document.head.appendChild(link)}
   root.toggleAttribute('data-studio',!!settings.design_tokens)
   root.dataset.studioTheme=String(normalizeDesign(settings.design_tokens).theme)
   for(const [key,value] of Object.entries(designVariables(settings.design_tokens)))root.style.setProperty(key,value)

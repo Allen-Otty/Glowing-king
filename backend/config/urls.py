@@ -7,7 +7,7 @@ from django.db import connection
 from django.db.utils import DatabaseError
 from rest_framework.routers import DefaultRouter
 from api.security import StaffTokenView, StaffRefreshView
-from api import views, studio, builder, global_components
+from api import views, studio, builder, global_components, studio_fonts
 
 router = DefaultRouter()
 router.register("categories", views.CategoryViewSet, basename="category")
@@ -44,6 +44,9 @@ def homepage(request):
 urlpatterns = [
     path("", homepage, name="homepage"),
     path("health/", health),
+    path("django-admin/studio/fonts/", admin.site.admin_view(studio_fonts.font_manager), name="ellfarm_fonts"),
+    path("api/v1/fonts.css", studio_fonts.font_css, name="ellfarm_font_css"),
+    path("api/v1/fonts/<str:digest>.woff2", studio_fonts.font_file, name="ellfarm_font_file"),
     path("django-admin/studio/globals/", admin.site.admin_view(global_components.globals_editor), name="ellfarm_globals"),
     path("django-admin/studio/templates/", admin.site.admin_view(global_components.templates_editor), name="ellfarm_templates"),
     path("django-admin/studio/builder/", admin.site.admin_view(builder.builder), name="ellfarm_builder"),

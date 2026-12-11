@@ -21,7 +21,7 @@ def validate_tree(raw):
             raise ValidationError("Invalid layout nesting (maximum 6 levels).")
         result=[]
         for item in items:
-            if not isinstance(item,dict) or set(item)-{"id","kind","text","url","styles","children"}:
+            if not isinstance(item,dict) or set(item)-{"id","kind","text","url","styles","children","image"}:
                 raise ValidationError("Invalid component.")
             key=item.get("id")
             kind=item.get("kind")
@@ -36,6 +36,19 @@ def validate_tree(raw):
             if not isinstance(children,list) or (kind!="container" and children!=[]):
                 raise ValidationError("Only containers can have children.")
             styles=element_styles({"container":item.get("styles",{})})["container"]
-            result.append({"id":key,"kind":kind,"text":value,"url":url,"styles":styles,"children":walk(children,depth+1) if children else []})
+            image=item.get("image","")
+            if not isinstance(image,str) or len(image)>500 or (kind!="image" and image):
+                raise ValidationError("Invalid component image.")
+            result.append({"id":key,"kind":kind,"text":value,"url":url,"styles":styles,"children":walk(children,depth+1) if children else [],**({"image":image} if "image" in item else {})})
         return result
     return walk(raw,1)
+
+
+def tree_images(items):
+    for item in items:
+        if item.get("image"):
+            yield item["image"]
+        yield from tree_images(item.get("children",[]))
+
+def clear_tree_images(items):
+    return [{**item,**({"image":""} if "image" in item else {}),"children":clear_tree_images(item.get("children",[]))} for item in items]

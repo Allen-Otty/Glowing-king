@@ -850,3 +850,66 @@ class NestedLayoutTests(APITestCase):
         self.assertEqual(self.client.get(url+"?export="+str(item.pk)).json()["rows"],rows)
         self.section.refresh_from_db()
         self.assertEqual(self.section.appearance,{})
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class StudioDesignLibraryTests(APITestCase):
+    def setUp(self):
+        self.user=get_user_model().objects.create_superuser(username="design-library-owner",password="test-password")
+        self.client.force_login(self.user)
+
+    def test_design_packs_validate(self):
+        from .global_components import PRESETS
+        from .builder import validate_rows
+        for name,rows in PRESETS.items():
+            with self.subTest(name=name):
+                self.assertTrue(validate_rows(rows,set(),{""}))
+        self.assertContains(self.client.get("/django-admin/studio/templates/"),"Design gallery")
+
+    def test_font_upload_rejects_invalid_and_unlicensed(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import StudioFont
+        url="/django-admin/studio/fonts/"
+        for licensed in ("yes","no"):
+            response=self.client.post(url,{"family":"Invalid","weight":"400","licensed":licensed,"font":SimpleUploadedFile("bad.woff2",b"<html>bad</html>")},format="multipart")
+            self.assertEqual(response.status_code,200)
+        self.assertFalse(StudioFont.objects.exists())
+
+    def test_font_upload_and_global_selection(self):
+        from fontTools.fontBuilder import FontBuilder
+        from fontTools.pens.ttGlyphPen import TTGlyphPen
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import StudioFont
+        from .studio import DesignForm, DEFAULTS
+        import io
+        builder=FontBuilder(1000,isTTF=True)
+        builder.setupGlyphOrder([".notdef","A"])
+        builder.setupCharacterMap({65:"A"})
+        glyph=TTGlyphPen(None).glyph()
+        builder.setupGlyf({".notdef":glyph,"A":glyph})
+        builder.setupHorizontalMetrics({".notdef":(500,0),"A":(500,0)})
+        builder.setupHorizontalHeader(ascent=800,descent=-200)
+        builder.setupNameTable({"familyName":"Test Face","styleName":"Regular","uniqueFontIdentifier":"Test Face Regular","fullName":"Test Face Regular","psName":"TestFace-Regular"})
+        builder.setupOS2(sTypoAscender=800,sTypoDescender=-200,usWinAscent=800,usWinDescent=200)
+        builder.setupPost()
+        builder.font.flavor="woff2"
+        buf=io.BytesIO()
+        builder.font.save(buf)
+        response=self.client.post("/django-admin/studio/fonts/",{"family":"Test Face","weight":"400","licensed":"yes","font":SimpleUploadedFile("test.woff2",buf.getvalue())},format="multipart")
+        self.assertEqual(response.status_code,302,response.content[:500])
+        item=StudioFont.objects.get()
+        self.assertTrue(DesignForm(dict(DEFAULTS,heading_font=item.family)).is_valid())
+        self.assertContains(self.client.get("/api/v1/fonts.css"),"Custom Test Face")
+        response=self.client.get("/api/v1/fonts/"+item.digest+".woff2")
+        self.assertEqual(response.content,buf.getvalue())
+        self.assertEqual(response["Content-Type"],"font/woff2")
+
+    def test_independent_images_must_be_registered(self):
+        from .global_components import preset
+        from .builder import validate_rows
+        from django.core.exceptions import ValidationError
+        row=preset("text","Pictures")
+        row["appearance"]={"tree":[{"id":"one","kind":"image","image":"one.jpg"},{"id":"two","kind":"image","image":"two.jpg"}]}
+        self.assertEqual(len(validate_rows([row],set(),{"","one.jpg","two.jpg"})[0]["appearance"]["tree"]),2)
+        with self.assertRaises(ValidationError):
+            validate_rows([row],set(),{"","one.jpg"})
