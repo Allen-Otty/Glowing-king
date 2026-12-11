@@ -146,3 +146,7 @@
 :root .cms-section[style*="--block-spacing"]{padding-block:var(--block-spacing)}
 .cms-section[style*="--block-radius"] .cms-section-image,.cms-section[style*="--block-radius"] .button{border-radius:var(--block-radius)}
 @media(min-width:1001px){:root .cms-section[style*="--block-columns"] .cms-card-grid{grid-template-columns:repeat(var(--block-columns),minmax(0,1fr))}}
+
+/* Global components: existing classic appearance remains the default. */
+@media(min-width:1001px){.header-layout-centered .nav-wrap{display:grid;grid-template-columns:1fr auto 1fr;gap:12px}.header-layout-centered .nav-actions{justify-self:end}.header-layout-compact .nav-wrap{padding-inline:3%;gap:12px}.header-layout-compact .nav-links{gap:12px}}
+.footer-layout-compact .footer-top{padding-block:28px;gap:20px}.footer-layout-light{background:#f3f2e9;color:#173e29}.footer-layout-light a,.footer-layout-light b,.footer-layout-light p,.footer-layout-light span,.footer-layout-light .brand{color:#173e29}.footer-layout-light .footer-bottom{border-color:#c4d1c3}
