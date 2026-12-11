@@ -138,3 +138,11 @@
 :root[data-studio][data-studio-theme="editorial"] .cms-section--light{background:#faf4e9}
 :root[data-studio][data-studio-theme="compact"] .cms-section--light{background:#eef2e8}
 @media(max-width:680px){:root[data-studio] .section,:root[data-studio] .cms-section{padding-block:var(--studio-mobile-spacing)}}
+
+/* Per-section design overrides are optional and validated. */
+.cms-section[style*="--block-font"] h2{font-family:var(--block-font)}
+.cms-section[style*="--block-size"] h2{font-size:var(--block-size)}
+.cms-section[style*="--block-align"] .cms-section-inner{text-align:var(--block-align)}
+:root .cms-section[style*="--block-spacing"]{padding-block:var(--block-spacing)}
+.cms-section[style*="--block-radius"] .cms-section-image,.cms-section[style*="--block-radius"] .button{border-radius:var(--block-radius)}
+@media(min-width:1001px){:root .cms-section[style*="--block-columns"] .cms-card-grid{grid-template-columns:repeat(var(--block-columns),minmax(0,1fr))}}

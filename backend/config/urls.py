@@ -7,7 +7,7 @@ from django.db import connection
 from django.db.utils import DatabaseError
 from rest_framework.routers import DefaultRouter
 from api.security import StaffTokenView, StaffRefreshView
-from api import views, studio
+from api import views, studio, builder
 
 router = DefaultRouter()
 router.register("categories", views.CategoryViewSet, basename="category")
@@ -44,6 +44,8 @@ def homepage(request):
 urlpatterns = [
     path("", homepage, name="homepage"),
     path("health/", health),
+    path("django-admin/studio/builder/", admin.site.admin_view(builder.builder), name="ellfarm_builder"),
+    path("django-admin/studio/builder/<int:page_id>/", admin.site.admin_view(builder.builder), name="ellfarm_builder_page"),
     path("django-admin/studio/", admin.site.admin_view(studio.studio), name="ellfarm_studio"),
     path("django-admin/", admin.site.urls),
     path("api/v1/design/", studio.public_design, name="public_design"),

@@ -117,9 +117,15 @@ class EventRegistrationSerializer(CustomerSubmissionSerializer):
 
 
 class PageSectionSerializer(serializers.ModelSerializer):
+    appearance = serializers.SerializerMethodField()
+
+    def get_appearance(self, obj):
+        from .builder import appearance
+        return appearance(obj.appearance)
+
     class Meta:
         model = PageSection
-        fields = ["id", "section_type", "eyebrow", "heading", "body", "bullets", "image", "image_position", "button_label", "button_url", "background", "sort_order"]
+        fields = ["id", "section_type", "eyebrow", "heading", "body", "bullets", "image", "image_position", "button_label", "button_url", "background", "sort_order", "appearance"]
 
 
 class SitePageSerializer(serializers.ModelSerializer):

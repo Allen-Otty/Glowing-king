@@ -531,3 +531,61 @@ class StudioTests(APITestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("heading_font", form.errors)
         self.assertIn("card_columns", form.errors)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class VisualBuilderTests(APITestCase):
+    def setUp(self):
+        from .builder import snapshot, revision
+        self.page = SitePage.objects.create(slug="builder-test", name="Builder test", title="Preserve title", seo_title="Preserve SEO", use_cms_layout=True)
+        self.section = PageSection.objects.create(page=self.page, heading="Original", button_url="/contact")
+        self.other = SitePage.objects.create(slug="builder-other", name="Other")
+        self.foreign = PageSection.objects.create(page=self.other, heading="Other")
+        self.user = get_user_model().objects.create_superuser(username="builder-owner", password="test-password")
+        self.client.force_login(self.user)
+        self.url = f"/django-admin/studio/builder/{self.page.pk}/"
+        self.rows = snapshot(self.page)
+        self.token = revision(self.rows, True)
+
+    def submit(self, action, rows=None, token=None):
+        return self.client.post(self.url, {"action":action,"rows":self.rows if rows is None else rows,"revision":token or self.token,"use_cms_layout":True}, format="json")
+
+    def test_draft_is_private_then_publish_preserves_existing_content(self):
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.rows[0]["heading"] = "Edited"
+        self.rows[0]["appearance"] = {"font":"Georgia","size":40}
+        self.rows.append(dict(self.rows[0], id=None, heading="Duplicate"))
+        self.assertEqual(self.submit("save").status_code, 200)
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading, "Original")
+        self.page.refresh_from_db()
+        self.assertTrue(self.page.builder_draft)
+        from .serializers import SitePageSerializer
+        self.assertNotIn("builder_draft", SitePageSerializer(self.page).data)
+        self.assertEqual(self.submit("publish").status_code, 200)
+        self.page.refresh_from_db()
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading, "Edited")
+        self.assertEqual(self.section.button_url, "/contact")
+        self.assertEqual(self.page.seo_title, "Preserve SEO")
+        self.assertEqual(self.page.sections.count(), 2)
+        self.assertEqual(self.page.builder_draft, {})
+        self.assertEqual(self.section.appearance["size"], 40)
+
+    def test_cross_page_ids_unsafe_urls_and_styles_rejected(self):
+        for values in ({"id":self.foreign.pk},{"button_url":"javascript:alert(1)"},{"appearance":{"font":"url(evil)"}},{"image":"private/file.jpg"}):
+            self.assertEqual(self.submit("save",[dict(self.rows[0],**values)]).status_code, 400)
+
+    def test_stale_revision_and_permissions(self):
+        self.assertEqual(self.submit("publish",token="stale").status_code, 409)
+        limited = get_user_model().objects.create_user(username="builder-limited",password="test-password",is_staff=True)
+        self.client.force_login(limited)
+        self.assertEqual(self.submit("publish").status_code, 403)
+
+    def test_removal_is_non_destructive_and_empty_layout_rejected(self):
+        self.assertEqual(self.submit("publish",[]).status_code, 400)
+        replacement = dict(self.rows[0],id=None,heading="Replacement")
+        self.assertEqual(self.submit("publish",[replacement]).status_code, 200)
+        self.section.refresh_from_db()
+        self.assertFalse(self.section.is_published)
+        self.assertEqual(self.page.sections.count(), 2)
