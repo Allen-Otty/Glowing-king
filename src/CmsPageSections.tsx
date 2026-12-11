@@ -22,7 +22,7 @@ function SectionButton({label,url,dark=false,style}:{label:string;url:string;dar
  return href.startsWith('/')?<Link className={className} style={style} to={href}>{label} <ArrowUpRight size={16}/></Link>:<a className={className} style={style} href={href} target="_blank" rel="noopener noreferrer">{label} <ArrowUpRight size={16}/></a>
 }
 function Copy({value,style}:{value:string;style?:CSSProperties}) {return <>{value.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=><p className="studio-element studio-body" style={style} key={i}>{paragraph}</p>)}</>}
-type TreeNode={id:string;kind:string;text:string;url:string;styles:unknown;children:TreeNode[]}
+type TreeNode={id:string;kind:string;text:string;url:string;styles:unknown;children:TreeNode[];image_url?:string}
 function Tree({items,image,dark,depth=1}:{items:unknown;image?:string;dark:boolean;depth?:number}){
  if(!Array.isArray(items)||depth>6)return null
  return <>{items.slice(0,80).map((raw:TreeNode,index:number)=>{
@@ -35,7 +35,7 @@ function Tree({items,image,dark,depth=1}:{items:unknown;image?:string;dark:boole
    case 'heading':return <h2 key={key} className="studio-element" style={style}>{text}</h2>
    case 'body':return <div key={key} className="studio-element studio-tree-text" style={style}>{text}</div>
    case 'button':return <SectionButton key={key} label={text} url={typeof raw.url==='string'?raw.url:''} dark={dark} style={style}/>
-   case 'image':return image?<ResponsiveImage key={key} className="studio-element studio-tree-image" src={image} alt={text} loading="lazy" style={style}/>:null
+   case 'image':{const source=raw.image_url&&/^https:\/\//.test(raw.image_url)?raw.image_url:image;return source?<ResponsiveImage key={key} className="studio-element studio-tree-image" src={source} alt={text} loading="lazy" style={style}/>:null}
    case 'divider':return <hr key={key} className="studio-element" style={style}/>
    default:return null
   }
