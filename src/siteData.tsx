@@ -1,3 +1,4 @@
+import { normalizeComponents } from './globalComponents'
 import { normalizeDesign } from './designTokens'
 import { useLocation } from 'react-router-dom'
 import { ResponsiveImage } from './ResponsiveImage'
@@ -17,6 +18,7 @@ export type ArticleRecord={slug:string;title:string;category:string;summary:stri
 export type EventRecord={id:number;slug:string;title:string;description:string;venue:string;startsAt:string;endsAt:string|null;registrationOpen:boolean}
 type ReadState='static'|'loading'|'ready'|'error'
 export type WebsiteSettings = {
+ global_components?:ReturnType<typeof normalizeComponents>;
  design_tokens?:unknown;
  business_name:string;tagline:string;logo?:string;dark_logo?:string;favicon?:string;social_image?:string;
  whatsapp_number:string;secondary_phone:string;catalogue_url:string;whatsapp_message:string;
@@ -94,6 +96,7 @@ export function SiteDataProvider({children}:{children:ReactNode}){
    for(const key of Object.keys(defaultWebsiteSettings) as (keyof WebsiteSettings)[]){
     if(typeof raw[key]===typeof defaultWebsiteSettings[key])Object.assign(next,{[key]:raw[key]})
    }
+   next.global_components=normalizeComponents(raw.global_components)
    next.design_tokens=raw.design_tokens&&typeof raw.design_tokens==='object'&&Object.keys(raw.design_tokens).length?normalizeDesign(raw.design_tokens):undefined
    next.whatsapp_number=number
    for(const key of ['logo','dark_logo','favicon','social_image'] as const)next[key]=safeUrl(raw[key])

@@ -589,3 +589,51 @@ class VisualBuilderTests(APITestCase):
         self.section.refresh_from_db()
         self.assertFalse(self.section.is_published)
         self.assertEqual(self.page.sections.count(), 2)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class GlobalComponentsTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(username="global-owner",password="test-password")
+        self.client.force_login(self.user)
+        self.page = SitePage.objects.create(slug="template-source",name="Source",title="Original")
+        self.section = PageSection.objects.create(page=self.page,heading="Published",button_url="/contact")
+
+    def test_global_publish_and_reset_preserve_whatsapp(self):
+        from .models import WebsiteSettings
+        record=WebsiteSettings.objects.get(pk=1)
+        number=record.whatsapp_number
+        url="/django-admin/studio/globals/"
+        self.assertEqual(self.client.get(url).status_code,200)
+        self.assertEqual(self.client.post(url,{"header":"compact","footer":"light","menu":"Contact | /contact\nCatalogue | /shop","footer_menu":"Home | /"},format="multipart").status_code,302)
+        record.refresh_from_db()
+        self.assertEqual(record.global_components["menu"][0],["Contact","/contact"])
+        self.assertEqual(record.whatsapp_number,number)
+        self.assertEqual(self.client.post(url,{"action":"reset"},format="multipart").status_code,302)
+        record.refresh_from_db()
+        self.assertEqual(record.global_components,{})
+
+    def test_invalid_navigation_and_unauthorized_staff(self):
+        from .global_components import clean_menu
+        for path in ("javascript:alert(1)","/django-admin/","//example.org"):
+            with self.assertRaises(ValidationError):
+                clean_menu([["Bad",path]])
+        limited=get_user_model().objects.create_user(username="global-limited",password="test-password",is_staff=True)
+        self.client.force_login(limited)
+        self.assertEqual(self.client.get("/django-admin/studio/globals/").status_code,403)
+        self.assertEqual(self.client.get("/django-admin/studio/templates/").status_code,403)
+
+    def test_capture_and_insert_are_private_and_non_destructive(self):
+        from .models import SectionTemplate
+        url="/django-admin/studio/templates/"
+        self.assertEqual(self.client.get(url).status_code,200)
+        self.assertEqual(self.client.post(url,{"action":"capture","page":self.page.pk,"name":"Reusable"},format="multipart").status_code,302)
+        template=SectionTemplate.objects.get(name="Reusable")
+        self.assertIsNone(template.rows[0]["id"])
+        self.assertEqual(self.client.post(url,{"action":"apply","page":self.page.pk,"template":"saved:"+str(template.pk)},format="multipart").status_code,302)
+        self.page.refresh_from_db()
+        self.assertEqual(self.page.sections.count(),1)
+        self.assertEqual(len(self.page.builder_draft["rows"]),2)
+        self.assertEqual(self.page.builder_draft["rows"][0]["id"],self.section.pk)
+        self.assertEqual(self.page.title,"Original")
+        self.assertEqual(self.section.heading,"Published")
