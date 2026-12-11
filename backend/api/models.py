@@ -400,3 +400,17 @@ class PageRevision(models.Model):
 
     class Meta:
         ordering = ["-pk"]
+        permissions = [("publish_studio_page", "Can publish Studio page sections")]
+
+
+class ScheduledPageRelease(models.Model):
+    page = models.ForeignKey(SitePage, on_delete=models.CASCADE, related_name="scheduled_releases")
+    rows = models.JSONField(default=list)
+    use_cms_layout = models.BooleanField(default=False)
+    base_revision = models.CharField(max_length=64)
+    draft_revision = models.CharField(max_length=64)
+    actor = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True)
+    due_at = models.DateTimeField(db_index=True)
+    status = models.CharField(max_length=16, default="pending")
+    error = models.CharField(max_length=250, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
