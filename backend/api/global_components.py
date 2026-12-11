@@ -83,6 +83,27 @@ PRESETS={
     "services": [preset("cards","Our services",bullets="Service | Description"),preset("cta","Get in touch",background="dark")],
     "story": [preset("image_text","Our story"),preset("callout","Our approach",background="light")],
 }
+def design_pack(heading,description,palette,font):
+    primary,accent,background=palette
+    hero=preset("centered",heading,description,background="light")
+    hero["appearance"]={"tree":[
+        {"id":"intro","kind":"container","styles":{"desktop":{"direction":"column","padding":48,"background":background,"gap":24},"mobile":{"padding":16}},"children":[
+            {"id":"title","kind":"heading","text":heading,"styles":{"desktop":{"font":font,"fontSize":48,"color":primary},"mobile":{"fontSize":28}}},
+            {"id":"description","kind":"body","text":description,"styles":{"desktop":{"fontSize":18,"color":primary}}},
+            {"id":"action","kind":"button","text":"Explore our services","url":"/services","styles":{"desktop":{"background":primary,"color":"#ffffff","radius":8,"padding":16,"hoverBackground":accent}}}
+        ]}
+    ]}
+    return [hero,preset("cards","What we offer",bullets="Our services | Discover our expertise\nOur farms | Explore our enterprises\nOur people | Meet our team"),preset("cta","Let's grow together",background="dark")]
+
+PRESETS.update({
+    "modern-agriculture":design_pack("Growing a better tomorrow","Integrated agriculture and practical solutions.",("#173e29","#578344","#e8f0e5"),"Manrope"),
+    "organic-premium":design_pack("Rooted in nature","Discover agriculture with care and purpose.",("#34432b","#786331","#f4efe4"),"Lora"),
+    "agritech-innovation":design_pack("Innovation in every field","Modern agricultural expertise and technology.",("#133c38","#286f60","#e6f1ef"),"Inter"),
+    "minimalist":design_pack("Agriculture, simplified","Explore our work and our commitment.",("#24362b","#536d58","#f6f7f3"),"DM Sans"),
+    "african-heritage":design_pack("Rooted in our communities","Growing local enterprise and opportunity.",("#523726","#8b5638","#f6e8d6"),"Cormorant Garamond"),
+    "corporate-enterprise":design_pack("Building agricultural value","Professional services for sustainable growth.",("#163a32","#356652","#edf2f0"),"Montserrat"),
+})
+
 @require_http_methods(["GET","POST"])
 def templates_editor(request):
     if not permitted(request) or not request.user.has_perm("api.view_sectiontemplate"):
