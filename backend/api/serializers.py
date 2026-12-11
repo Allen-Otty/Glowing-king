@@ -121,7 +121,14 @@ class PageSectionSerializer(serializers.ModelSerializer):
 
     def get_appearance(self, obj):
         from .builder import appearance
-        return appearance(obj.appearance)
+        value=appearance(obj.appearance)
+        if "tree" in value:
+            from .builder import media_library
+            media=media_library(obj.page)
+            def resolve(items):
+                return [{**item,**({"image_url":media.get(item.get("image"),{}).get("url","")} if item.get("image") else {}),"children":resolve(item.get("children",[]))} for item in items]
+            value["tree"]=resolve(value["tree"])
+        return value
 
     class Meta:
         model = PageSection
