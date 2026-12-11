@@ -7,8 +7,8 @@ export function BusinessLink(props: LinkProps) {
  const {settings,settingsState,whatsappCatalogueUrl}=useSiteData()
  const href=(settingsState==='ready'||settingsState==='static')&&typeof props.to==='string'?configuredBusinessDestination(props.to,settings,whatsappCatalogueUrl):undefined
  if(!href)return <RouterLink {...props}/>
- const {children,className,onClick,title,id}=props
- return <a href={href} className={className} onClick={onClick} title={title} id={id} aria-label={props['aria-label']} target="_blank" rel="noopener noreferrer">{children}</a>
+ const {children,className,onClick,title,id,style}=props
+ return <a href={href} className={className} style={style} onClick={onClick} title={title} id={id} aria-label={props['aria-label']} target="_blank" rel="noopener noreferrer">{children}</a>
 }
 
 export function WhatsAppDestination({kind}:{kind:'contact'|'catalogue'}) {
