@@ -7,6 +7,7 @@ from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from .models import WebsiteSettings, SitePage, SectionTemplate
+from .layout_tree import clear_tree_images
 from .builder import permitted, snapshot, revision, validate_rows, media_library
 
 ROUTES = [("/", "Home"), ("/about", "About"), ("/services", "Services"), ("/farms", "Farm units"), ("/livestock", "Livestock"), ("/horticulture", "Horticulture"), ("/animal-feeds", "Agricultural inputs"), ("/feed-production", "Feed production"), ("/farm-management", "Farm management"), ("/veterinary-support", "Veterinary support"), ("/extension", "Farmer education"), ("/shop", "Catalogue"), ("/knowledge", "Knowledge"), ("/contact", "Contact"), ("/gallery", "Gallery"), ("/events", "Events")]
@@ -151,6 +152,9 @@ def templates_editor(request):
                         raise ValidationError("Use a unique template name of 1–120 characters.")
                     # Reusable snapshots intentionally omit image references: media is selected on the destination page.
                     rows=[dict(row,id=None,image="") for row in current if row["is_published"]]
+                    for row in rows:
+                        if "tree" in row["appearance"]:
+                            row["appearance"]["tree"]=clear_tree_images(row["appearance"]["tree"])
                     rows=validate_rows(rows,set(),{""})
                     if not rows:
                         raise ValidationError("Choose a page with published sections.")
