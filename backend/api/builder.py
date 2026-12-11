@@ -10,7 +10,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
-from .layout_tree import validate_tree
+from .layout_tree import validate_tree, tree_images
 from .studio_fonts import font_families
 from .element_styles import element_styles, ELEMENTS, DEVICES, NUMERIC, COLORS, CHOICES
 from .models import SitePage, PageSection, GalleryItem, PageRevision, ScheduledPageRelease
@@ -75,6 +75,8 @@ def validate_rows(rows, originals, media):
         clean["appearance"]=appearance(raw)
         if not isinstance(raw,dict) or len(clean["appearance"])!=len(raw):
             raise ValidationError("Invalid appearance settings.")
+        if any(name not in media for name in tree_images(clean["appearance"].get("tree",[]))):
+            raise ValidationError("Choose existing CMS photographs for all image components.")
         if type(row.get("is_published",True)) is not bool:
             raise ValidationError("Invalid visibility.")
         clean["is_published"]=row.get("is_published",True)
