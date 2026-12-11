@@ -7,7 +7,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
-from .models import SitePage, PageSection, GalleryItem
+from .models import SitePage, PageSection, GalleryItem, PageRevision
 
 FIELDS = ("section_type", "eyebrow", "heading", "body", "bullets", "image_position", "button_label", "button_url", "background")
 LIMITS = {"eyebrow":120,"heading":240,"body":20000,"bullets":12000,"button_label":80,"button_url":500}
@@ -64,6 +64,12 @@ def validate_rows(rows, originals, media):
         result.append(clean)
     return result
 
+def draft_token(page):
+    return hashlib.sha256(json.dumps(page.builder_draft,sort_keys=True).encode()).hexdigest()
+
+def record_revision(page, rows, layout, user, action):
+    PageRevision.objects.create(page=page, rows=rows, use_cms_layout=layout, actor=user.get_username()[:150], action=action)
+
 def permitted(request):
     return all(request.user.has_perm("api."+p) for p in ("change_sitepage","change_pagesection","add_pagesection"))
 
@@ -80,21 +86,34 @@ def builder(request, page_id=None):
         rows=snapshot(page)
         media=media_library(page)
         state=page.builder_draft or {"rows":rows,"revision":revision(rows,page.use_cms_layout),"use_cms_layout":page.use_cms_layout}
-        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices)})
+        state={**state,"draft_token":draft_token(page)}
+        return render(request,"admin/builder.html",{**admin.site.each_context(request),"title":"Visual page builder","page":page,"state":state,"media":media,"styles":STYLES,"types":list(PageSection.SectionType.choices),"revisions":page.studio_revisions.all()[:50]})
     try:
         if len(request.body)>2000000:
             return JsonResponse({"error":"Draft too large"},status=413)
         data=json.loads(request.body)
-        if not isinstance(data,dict) or data.get("action") not in ("save","publish","discard"):
+        if not isinstance(data,dict) or data.get("action") not in ("save","publish","discard","restore"):
             raise ValidationError("Invalid action.")
         with transaction.atomic():
             page=SitePage.objects.select_for_update().get(pk=page_id)
             list(page.sections.select_for_update())
             current=snapshot(page)
+            if data.get("draft_token")!=draft_token(page):
+                return JsonResponse({"error":"Another editor changed the draft. Reload before saving."},status=409)
+            if data.get("action")=="restore":
+                saved=get_object_or_404(PageRevision,page=page,pk=data.get("restore_id"))
+                ids={r["id"] for r in current}
+                rows=[dict(r,id=r["id"] if r["id"] in ids else None) for r in saved.rows]
+                rows=validate_rows(rows,ids,{"",*media_library(page).keys()})
+                page.builder_draft={"rows":rows,"revision":revision(current,page.use_cms_layout),"use_cms_layout":saved.use_cms_layout}
+                page.save(update_fields=["builder_draft"])
+                record_revision(page,rows,saved.use_cms_layout,request.user,"restore_draft")
+                return JsonResponse({"ok":True,"draft_token":draft_token(page)})
             if data.get("action")=="discard":
+                record_revision(page,current,page.use_cms_layout,request.user,"discard_draft")
                 page.builder_draft={}
                 page.save(update_fields=["builder_draft"])
-                return JsonResponse({"ok":True})
+                return JsonResponse({"ok":True,"draft_token":draft_token(page)})
             if data.get("revision")!=revision(current,page.use_cms_layout):
                 return JsonResponse({"error":"Published content changed. Reload before editing."},status=409)
             rows=validate_rows(data.get("rows"),{r["id"] for r in current},{"",*media_library(page).keys()})
@@ -106,6 +125,7 @@ def builder(request, page_id=None):
                 page.builder_draft={"rows":rows,"revision":revision(current,page.use_cms_layout),"use_cms_layout":data["use_cms_layout"]}
                 page.save(update_fields=["builder_draft"])
             else:
+                record_revision(page,current,page.use_cms_layout,request.user,"before_publish")
                 retained={r["id"] for r in rows if r["id"] is not None}
                 removed={r["id"] for r in current}-retained
                 if removed and not request.user.has_perm("api.delete_pagesection"):
@@ -121,7 +141,8 @@ def builder(request, page_id=None):
                 page.use_cms_layout=data["use_cms_layout"]
                 page.builder_draft={}
                 page.save(update_fields=["use_cms_layout","builder_draft","updated_at"])
-            return JsonResponse({"ok":True})
+                record_revision(page,snapshot(page),page.use_cms_layout,request.user,"published")
+            return JsonResponse({"ok":True,"draft_token":draft_token(page)})
     except (ValidationError,ValueError,TypeError) as exc:
         return JsonResponse({"error":str(exc)},status=400)
 
