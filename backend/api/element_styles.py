@@ -8,6 +8,8 @@ NUMERIC={"width":(1,1200),"height":(1,800),"padding":(0,120),"margin":(0,120),"r
 COLORS=("color","background","borderColor","hoverColor","hoverBackground")
 CHOICES={"align":["left","center","right"],"fit":["cover","contain"],"font":["Arial","Georgia","Verdana","DM Sans","Playfair Display"],"direction":["row","column"]}
 
+CHOICES["font"].extend(["Inter","Poppins","Montserrat","Manrope","Lora","Roboto","Open Sans","Nunito","Lato","Work Sans","Oswald","Raleway","Libre Baskerville","Cormorant Garamond"])
+
 def element_styles(raw):
     if not isinstance(raw,dict):
         raise ValidationError("Invalid element styles.")
