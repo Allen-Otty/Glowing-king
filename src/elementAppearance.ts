@@ -1,7 +1,7 @@
 import type {CSSProperties} from 'react'
 const numeric:Record<string,[number,number]>={width:[1,1200],height:[1,800],padding:[0,120],margin:[0,120],radius:[0,100],border:[0,12],fontSize:[10,96],gap:[0,100],weight:[100,900]}
 const colors=['color','background','borderColor','hoverColor','hoverBackground']
-const choices:Record<string,string[]>={align:['left','center','right'],fit:['cover','contain'],font:['Arial','Georgia','Verdana','DM Sans','Playfair Display'],direction:['row','column']}
+const choices:Record<string,string[]>={align:['left','center','right'],fit:['cover','contain'],font:['Arial','Georgia','Verdana','DM Sans','Playfair Display',"Inter","Poppins","Montserrat","Manrope","Lora","Roboto","Open Sans","Nunito","Lato","Work Sans","Oswald","Raleway","Libre Baskerville","Cormorant Garamond"],direction:['row','column']}
 const css:Record<string,string>={radius:'border-radius',border:'border-width',fontSize:'font-size',weight:'font-weight',borderColor:'border-color',hoverColor:'hover-color',hoverBackground:'hover-background',align:'text-align',fit:'object-fit',font:'font-family',direction:'flex-direction'}
 const record=(x:unknown):Record<string,unknown>=>x&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:{}
 export function elementStyle(raw:unknown,element:string):CSSProperties{
