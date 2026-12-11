@@ -33,7 +33,7 @@ def validate_tree(raw):
             if not isinstance(value,str) or len(value)>4000 or not safe_url(url) or (kind!="button" and url):
                 raise ValidationError("Invalid component content.")
             children=item.get("children",[])
-            if kind!="container" and children!=[]:
+            if not isinstance(children,list) or (kind!="container" and children!=[]):
                 raise ValidationError("Only containers can have children.")
             styles=element_styles({"container":item.get("styles",{})})["container"]
             result.append({"id":key,"kind":kind,"text":value,"url":url,"styles":styles,"children":walk(children,depth+1) if children else []})
