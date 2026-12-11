@@ -801,3 +801,52 @@ class ElementEditorTests(APITestCase):
         self.assertTrue(execute_release(release.pk))
         self.section.refresh_from_db()
         self.assertEqual(self.section.appearance,self.design)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class NestedLayoutTests(APITestCase):
+    def setUp(self):
+        from .builder import snapshot, revision, draft_token
+        self.page=SitePage.objects.create(slug="nested-regression",name="Nested",use_cms_layout=True)
+        self.section=PageSection.objects.create(page=self.page,heading="Legacy")
+        self.user=get_user_model().objects.create_superuser(username="nested-owner",password="test-password")
+        self.client.force_login(self.user)
+        self.url=f"/django-admin/studio/builder/{self.page.pk}/"
+        self.rows=snapshot(self.page)
+        self.payload={"rows":self.rows,"revision":revision(self.rows,True),"draft_token":draft_token(self.page),"use_cms_layout":True}
+        self.tree=[{"id":"root","kind":"container","text":"","url":"","styles":{"desktop":{"direction":"row"},"mobile":{"direction":"column"}},"children":[{"id":"cta","kind":"button","text":"Contact","url":"/contact","styles":{"desktop":{"width":220}},"children":[]}]}]
+
+    def test_nested_tree_publish_preserves_legacy_content(self):
+        from .serializers import PageSectionSerializer
+        self.rows[0]["appearance"]={"tree":self.tree}
+        saved=self.client.post(self.url,dict(self.payload,action="save"),format="json")
+        self.assertEqual(saved.status_code,200,saved.content)
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.appearance,{})
+        response=self.client.post(self.url,dict(self.payload,action="publish",draft_token=saved.json()["draft_token"]),format="json")
+        self.assertEqual(response.status_code,200,response.content)
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.heading,"Legacy")
+        self.assertEqual(PageSectionSerializer(self.section).data["appearance"]["tree"],self.tree)
+
+    def test_invalid_tree_rejected(self):
+        from .layout_tree import validate_tree
+        for tree in ([self.tree[0],self.tree[0]],[dict(self.tree[0],children={})],[dict(self.tree[0],kind="button",url="javascript:alert(1)")]):
+            with self.assertRaises(ValidationError):
+                validate_tree(tree)
+        self.rows[0]["appearance"]={"tree":[dict(self.tree[0],children={})]}
+        self.assertEqual(self.client.post(self.url,dict(self.payload,action="save"),format="json").status_code,400)
+
+    def test_template_json_roundtrip(self):
+        import json
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import SectionTemplate
+        rows=[dict(self.rows[0],id=None,appearance={"tree":self.tree})]
+        content=json.dumps({"format":"ellfarm-template","version":1,"name":"Imported nested","rows":rows}).encode()
+        url="/django-admin/studio/templates/"
+        upload=SimpleUploadedFile("design.json",content,content_type="application/json")
+        self.assertEqual(self.client.post(url,{"action":"import","template_file":upload},format="multipart").status_code,302)
+        item=SectionTemplate.objects.get(name="Imported nested")
+        self.assertEqual(self.client.get(url+"?export="+str(item.pk)).json()["rows"],rows)
+        self.section.refresh_from_db()
+        self.assertEqual(self.section.appearance,{})
