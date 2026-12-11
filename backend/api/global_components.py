@@ -176,4 +176,4 @@ def templates_editor(request):
             return redirect("ellfarm_templates")
         except (ValidationError,ValueError,TypeError) as exc:
             error=str(exc)
-    return render(request,"admin/section_templates.html",{**admin.site.each_context(request),"title":"Template library","pages":SitePage.objects.all(),"presets":PRESETS.keys(),"templates":SectionTemplate.objects.all(),"error":error})
+    return render(request,"admin/section_templates.html",{**admin.site.each_context(request),"title":"Template library","pages":SitePage.objects.all(),"presets":PRESETS.keys(),"design_previews":[{"key":key,"heading":rows[0]["heading"],"description":rows[0]["body"],"background":rows[0]["appearance"]["tree"][0]["styles"]["desktop"]["background"],"font":rows[0]["appearance"]["tree"][0]["children"][0]["styles"]["desktop"]["font"],"color":rows[0]["appearance"]["tree"][0]["children"][0]["styles"]["desktop"]["color"]} for key,rows in PRESETS.items() if "tree" in rows[0]["appearance"]],"templates":SectionTemplate.objects.all(),"error":error})
