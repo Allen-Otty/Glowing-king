@@ -414,3 +414,11 @@ class ScheduledPageRelease(models.Model):
     status = models.CharField(max_length=16, default="pending")
     error = models.CharField(max_length=250, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StudioFont(models.Model):
+    family = models.CharField(max_length=64, unique=True)
+    digest = models.CharField(max_length=64, unique=True)
+    data = models.BinaryField(editable=False)
+    weight = models.PositiveSmallIntegerField(default=400)
+    created_at = models.DateTimeField(auto_now_add=True)
